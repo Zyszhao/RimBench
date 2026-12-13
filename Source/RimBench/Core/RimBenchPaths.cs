@@ -14,13 +14,66 @@ namespace RimBench.Core
             PropertyNameCaseInsensitive = true
         };
 
+        private static string cachedRootDir;
+
         public static string RootDir
         {
             get
             {
-                string dir = Path.Combine(GenFilePaths.SaveDataFolderPath, "RimBench");
+                if (!string.IsNullOrEmpty(cachedRootDir))
+                {
+                    Directory.CreateDirectory(cachedRootDir);
+                    return cachedRootDir;
+                }
+
+                string dir = null;
+                try
+                {
+                    if (GenCommandLine.TryGetCommandLineArg("rimbench-data-dir", out string cliDir) && !string.IsNullOrWhiteSpace(cliDir))
+                    {
+                        dir = cliDir.Trim().Trim('"');
+                    }
+                }
+                catch { }
+
+                if (string.IsNullOrEmpty(dir))
+                {
+                    try
+                    {
+                        string modRoot = ModLister.GetActiveModWithIdentifier("zyszhao.rimbench", ignorePostfix: true)?.RootDir?.FullName;
+                        if (!string.IsNullOrEmpty(modRoot) && Directory.Exists(modRoot))
+                        {
+                            dir = Path.Combine(modRoot, "BenchData");
+                        }
+                    }
+                    catch { }
+                }
+
+                if (string.IsNullOrEmpty(dir))
+                {
+                    try
+                    {
+                        string asmLoc = typeof(RimBenchPaths).Assembly.Location;
+                        if (!string.IsNullOrEmpty(asmLoc))
+                        {
+                            string candidateRoot = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(asmLoc), "..", ".."));
+                            if (File.Exists(Path.Combine(candidateRoot, "About", "About.xml")))
+                            {
+                                dir = Path.Combine(candidateRoot, "BenchData");
+                            }
+                        }
+                    }
+                    catch { }
+                }
+
+                if (string.IsNullOrEmpty(dir))
+                {
+                    dir = Path.Combine(GenFilePaths.SaveDataFolderPath, "RimBench");
+                }
+
                 Directory.CreateDirectory(dir);
-                return dir;
+                cachedRootDir = dir;
+                return cachedRootDir;
             }
         }
 

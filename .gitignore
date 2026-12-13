@@ -13,6 +13,9 @@ Source/**/bin/
 *.pyo
 *.pyd
 
+# Runtime benchmark data inside mod folder
+BenchData/
+
 # Temporary / OS files
 *.tmp
 *.bak

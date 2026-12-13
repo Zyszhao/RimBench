@@ -6,8 +6,11 @@
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = "SilentlyContinue"
 
-$SaveRoot = Join-Path $env:USERPROFILE "AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios"
-$BenchRoot = Join-Path $SaveRoot "RimBench"
+$BenchRoot = Join-Path $PSScriptRoot "BenchData"
+if (-not (Test-Path $BenchRoot)) {
+    $LegacyRoot = Join-Path $env:USERPROFILE "AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\RimBench"
+    if (Test-Path $LegacyRoot) { $BenchRoot = $LegacyRoot }
+}
 $OutboxRoot = Join-Path $BenchRoot "outbox"
 $StatusPath = Join-Path $BenchRoot "status.json"
 

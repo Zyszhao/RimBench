@@ -33,6 +33,7 @@ RimBench/
 ├── Source/RimBench/        # C# Mod source (.NET 10, zero 3rd-party assembly refs beyond RimWorld + Harmony)
 ├── scripts/                # Offline static scanner, unattended CLI launcher, BT-Elo analyzer & SKILL.md
 ├── docs/                   # GitHub Pages static dashboard (index.html, data/*.json, charts/*.png, diagnosis.md)
+├── BenchData/              # Runtime IPC & benchmark outputs (gitignored; inbox/, outbox/, status.json)
 ├── watch_progress.ps1      # Zero-token local progress monitor for long-running benchmarks
 ├── HANDOFF.md              # Architecture & methodology notes
 └── AGENTS.md               # Workspace rules

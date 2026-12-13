@@ -14,7 +14,7 @@ Use this skill whenever the user asks to benchmark RimWorld weapons, test Killbo
 
 ## Paths & Components
 - **Standalone Mod**: `e:\SteamLibrary\steamapps\common\RimWorld\Mods\RimBench` (`packageId: zyszhao.rimbench`)
-- **IPC & Output Root**: `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\RimBench\`
+- **IPC & Output Root**: `e:\SteamLibrary\steamapps\common\RimWorld\Mods\RimBench\BenchData\` (`<ModRoot>\BenchData\`; legacy runs may still reside in `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\RimBench\`)
   - `inbox\<job_id>.json` (hot-dropped jobs when RimWorld is already open)
   - `status.json` (live heartbeat & progress)
   - `outbox\<job_id>\` (`static_baseline.json`, `mod_mechanics_manifest.json`, `fidelity_check.json`, `range_results.csv`, `range_events.jsonl`, `arena_matches.csv`, `arena_pawnkinds.csv`, `report\dashboard.html`, `report\diagnosis.md`, `report\charts\*.png`, `report\anomalies.json`)

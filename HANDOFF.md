@@ -73,7 +73,7 @@ e:\SteamLibrary\steamapps\common\RimWorld\Mods\RimBench\
 - `ArenaTrial` 默认采用 **3 格交错散兵阵型（`SquadSpawnSpacing=3`）** 及 **OpenField 56 格 / MidCover 36 格** 初始间距，避免 1×1 贴身方块导致 AOE 武器收益虚高。
 
 **运行期数据目录**：
-- `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\RimBench\`
+- `e:\SteamLibrary\steamapps\common\RimWorld\Mods\RimBench\BenchData\`（`<ModRoot>\BenchData\`；历史旧版测试记录仍可在 `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\RimBench\` 读取合并）
 
 ---
 

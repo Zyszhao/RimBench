@@ -26,7 +26,8 @@
           "avgBldgDmg": 5051.0
         }
       },
-      "evpEmpireIndex": 134.2
+      "evpEmpireIndex": 134.2,
+      "label": "全苜蓿氏族联盟"
     },
     {
       "faction": "SEC_Faction_Local_Secretary_Nexus",
@@ -54,7 +55,8 @@
           "avgBldgDmg": 9063.5
         }
       },
-      "evpEmpireIndex": 134.2
+      "evpEmpireIndex": 134.2,
+      "label": "书姬局域网"
     },
     {
       "faction": "Venarium_Wanderer",
@@ -82,7 +84,8 @@
           "avgBldgDmg": 8541.5
         }
       },
-      "evpEmpireIndex": 134.2
+      "evpEmpireIndex": 134.2,
+      "label": "维纳觉醒者军团"
     },
     {
       "faction": "Milira_AngelismChurch",
@@ -110,7 +113,8 @@
           "avgBldgDmg": 10524.0
         }
       },
-      "evpEmpireIndex": 134.2
+      "evpEmpireIndex": 134.2,
+      "label": "天羽教会"
     },
     {
       "faction": "Pirate",
@@ -138,7 +142,8 @@
           "avgBldgDmg": 22128.5
         }
       },
-      "evpEmpireIndex": 134.2
+      "evpEmpireIndex": 134.2,
+      "label": "海盗团"
     },
     {
       "faction": "MooseTribe",
@@ -166,7 +171,8 @@
           "avgBldgDmg": 9373.0
         }
       },
-      "evpEmpireIndex": 134.2
+      "evpEmpireIndex": 134.2,
+      "label": "铁血巨鹿"
     },
     {
       "faction": "HawkiriaCommunistUnion",
@@ -194,7 +200,8 @@
           "avgBldgDmg": 2875.5
         }
       },
-      "evpEmpireIndex": 130.5
+      "evpEmpireIndex": 130.5,
+      "label": "Hawkiria Communist Union"
     },
     {
       "faction": "Korossa_Dominion",
@@ -222,7 +229,8 @@
           "avgBldgDmg": 7561.0
         }
       },
-      "evpEmpireIndex": 129.9
+      "evpEmpireIndex": 129.9,
+      "label": "科罗莎自治区"
     },
     {
       "faction": "Celes_BeaconFaction",
@@ -250,7 +258,8 @@
           "avgBldgDmg": 4043.5
         }
       },
-      "evpEmpireIndex": 128.6
+      "evpEmpireIndex": 128.6,
+      "label": "星铃外勤部"
     },
     {
       "faction": "Korossa_Fallers",
@@ -278,7 +287,8 @@
           "avgBldgDmg": 6777.0
         }
       },
-      "evpEmpireIndex": 127.9
+      "evpEmpireIndex": 127.9,
+      "label": "科罗莎土匪"
     },
     {
       "faction": "Tailin_Faction",
@@ -306,7 +316,8 @@
           "avgBldgDmg": 4302.5
         }
       },
-      "evpEmpireIndex": 119.4
+      "evpEmpireIndex": 119.4,
+      "label": "虎据山涧"
     },
     {
       "faction": "Roren_RorensiaFactionReligion",
@@ -334,7 +345,8 @@
           "avgBldgDmg": 4608.5
         }
       },
-      "evpEmpireIndex": 118.4
+      "evpEmpireIndex": 118.4,
+      "label": "洛伦西亚女神教会"
     },
     {
       "faction": "ROH",
@@ -362,7 +374,8 @@
           "avgBldgDmg": 6059.0
         }
       },
-      "evpEmpireIndex": 118.2
+      "evpEmpireIndex": 118.2,
+      "label": "虎懒共和国"
     },
     {
       "faction": "Rabbitish",
@@ -390,7 +403,8 @@
           "avgBldgDmg": 3834.5
         }
       },
-      "evpEmpireIndex": 116.8
+      "evpEmpireIndex": 116.8,
+      "label": "月兔帝国"
     },
     {
       "faction": "HYCivil",
@@ -418,7 +432,8 @@
           "avgBldgDmg": 3640.0
         }
       },
-      "evpEmpireIndex": 114.8
+      "evpEmpireIndex": 114.8,
+      "label": "海妍公民联盟"
     },
     {
       "faction": "LapinEmpire",
@@ -446,7 +461,8 @@
           "avgBldgDmg": 4454.0
         }
       },
-      "evpEmpireIndex": 112.0
+      "evpEmpireIndex": 112.0,
+      "label": "拉芬破碎帝国"
     },
     {
       "faction": "AR_Faction_NPC",
@@ -474,7 +490,8 @@
           "avgBldgDmg": 3615.5
         }
       },
-      "evpEmpireIndex": 109.7
+      "evpEmpireIndex": 109.7,
+      "label": "阿莉爱尔共同体"
     },
     {
       "faction": "Rakinia",
@@ -502,7 +519,8 @@
           "avgBldgDmg": 2191.0
         }
       },
-      "evpEmpireIndex": 109.7
+      "evpEmpireIndex": 109.7,
+      "label": "鼠族王国"
     },
     {
       "faction": "YuranNPC",
@@ -530,7 +548,8 @@
           "avgBldgDmg": 4539.0
         }
       },
-      "evpEmpireIndex": 108.4
+      "evpEmpireIndex": 108.4,
+      "label": "悠兰村落"
     },
     {
       "faction": "UNT",
@@ -558,7 +577,8 @@
           "avgBldgDmg": 3321.0
         }
       },
-      "evpEmpireIndex": 108.3
+      "evpEmpireIndex": 108.3,
+      "label": "北虎联盟"
     },
     {
       "faction": "Wolfein_Faction_Rebel",
@@ -586,7 +606,8 @@
           "avgBldgDmg": 3439.5
         }
       },
-      "evpEmpireIndex": 108.3
+      "evpEmpireIndex": 108.3,
+      "label": "沃芬抵抗军"
     },
     {
       "faction": "UrielCult",
@@ -614,7 +635,8 @@
           "avgBldgDmg": 3212.5
         }
       },
-      "evpEmpireIndex": 107.6
+      "evpEmpireIndex": 107.6,
+      "label": "UR31宗派"
     },
     {
       "faction": "Kiiro_Faction",
@@ -642,7 +664,8 @@
           "avgBldgDmg": 2983.5
         }
       },
-      "evpEmpireIndex": 105.8
+      "evpEmpireIndex": 105.8,
+      "label": "绮罗族"
     },
     {
       "faction": "Wolfein_Faction_MegaCorp",
@@ -670,7 +693,8 @@
           "avgBldgDmg": 2681.5
         }
       },
-      "evpEmpireIndex": 105.6
+      "evpEmpireIndex": 105.6,
+      "label": "沃芬族军工巨型企业"
     },
     {
       "faction": "Heyra_RenoFaction",
@@ -698,7 +722,8 @@
           "avgBldgDmg": 1988.5
         }
       },
-      "evpEmpireIndex": 105.1
+      "evpEmpireIndex": 105.1,
+      "label": "开明的聆族"
     },
     {
       "faction": "Moyo2_HavenFaction",
@@ -726,7 +751,8 @@
           "avgBldgDmg": 2937.5
         }
       },
-      "evpEmpireIndex": 105.1
+      "evpEmpireIndex": 105.1,
+      "label": "深海避风港"
     },
     {
       "faction": "Cinder_OutlanderCivil",
@@ -754,7 +780,8 @@
           "avgBldgDmg": 4531.0
         }
       },
-      "evpEmpireIndex": 104.8
+      "evpEmpireIndex": 104.8,
+      "label": "提灯舰队"
     },
     {
       "faction": "MRF_Hyperborea",
@@ -782,7 +809,8 @@
           "avgBldgDmg": 2461.5
         }
       },
-      "evpEmpireIndex": 103.7
+      "evpEmpireIndex": 103.7,
+      "label": "玛鲁圣蜂"
     },
     {
       "faction": "Mechanoid",
@@ -810,7 +838,8 @@
           "avgBldgDmg": 2397.0
         }
       },
-      "evpEmpireIndex": 100.4
+      "evpEmpireIndex": 100.4,
+      "label": "机械族巢穴"
     },
     {
       "faction": "Empire",
@@ -838,7 +867,8 @@
           "avgBldgDmg": 3565.0
         }
       },
-      "evpEmpireIndex": 100.0
+      "evpEmpireIndex": 100.0,
+      "label": "破碎帝国"
     },
     {
       "faction": "MooseChurch",
@@ -866,7 +896,8 @@
           "avgBldgDmg": 622.5
         }
       },
-      "evpEmpireIndex": 99.9
+      "evpEmpireIndex": 99.9,
+      "label": "神圣教团"
     },
     {
       "faction": "MRF_HyperboreaA",
@@ -894,7 +925,8 @@
           "avgBldgDmg": 2374.5
         }
       },
-      "evpEmpireIndex": 96.7
+      "evpEmpireIndex": 96.7,
+      "label": "玛鲁猎营"
     },
     {
       "faction": "EponicUnicornFaction",
@@ -922,7 +954,8 @@
           "avgBldgDmg": 1262.5
         }
       },
-      "evpEmpireIndex": 96.3
+      "evpEmpireIndex": 96.3,
+      "label": "优尼芬骑士团"
     },
     {
       "faction": "ProtyHive",
@@ -950,7 +983,8 @@
           "avgBldgDmg": 1265.5
         }
       },
-      "evpEmpireIndex": 95.9
+      "evpEmpireIndex": 95.9,
+      "label": "野生蚁虫巢穴"
     },
     {
       "faction": "Heyra_Rong_Faction",
@@ -978,7 +1012,8 @@
           "avgBldgDmg": 1343.5
         }
       },
-      "evpEmpireIndex": 95.8
+      "evpEmpireIndex": 95.8,
+      "label": "戎族部落"
     },
     {
       "faction": "NY_SmeltedLoongUnion",
@@ -1006,7 +1041,8 @@
           "avgBldgDmg": 2341.5
         }
       },
-      "evpEmpireIndex": 95.7
+      "evpEmpireIndex": 95.7,
+      "label": "冶龍寻圣盟"
     },
     {
       "faction": "Heyra_TradFaction",
@@ -1034,7 +1070,8 @@
           "avgBldgDmg": 1966.5
         }
       },
-      "evpEmpireIndex": 94.8
+      "evpEmpireIndex": 94.8,
+      "label": "守旧的聆族"
     },
     {
       "faction": "Rukaya_BrokenStarCorps",
@@ -1062,7 +1099,8 @@
           "avgBldgDmg": 1289.5
         }
       },
-      "evpEmpireIndex": 94.7
+      "evpEmpireIndex": 94.7,
+      "label": "卢卡娅残星兵团"
     },
     {
       "faction": "Moyo2_CartelFaction",
@@ -1090,7 +1128,8 @@
           "avgBldgDmg": 4386.5
         }
       },
-      "evpEmpireIndex": 94.3
+      "evpEmpireIndex": 94.3,
+      "label": "深海罪企陆地分部"
     },
     {
       "faction": "Fusang_Hidden",
@@ -1118,7 +1157,8 @@
           "avgBldgDmg": 0.0
         }
       },
-      "evpEmpireIndex": 94.2
+      "evpEmpireIndex": 94.2,
+      "label": "扶桑"
     },
     {
       "faction": "EponicKingdomFaction",
@@ -1146,7 +1186,8 @@
           "avgBldgDmg": 1939.5
         }
       },
-      "evpEmpireIndex": 94.1
+      "evpEmpireIndex": 94.1,
+      "label": "艾波娜王国"
     },
     {
       "faction": "BoriFaction",
@@ -1174,7 +1215,8 @@
           "avgBldgDmg": 3891.0
         }
       },
-      "evpEmpireIndex": 93.6
+      "evpEmpireIndex": 93.6,
+      "label": "玻黎的乐园"
     },
     {
       "faction": "VV_ViviFederation",
@@ -1202,7 +1244,8 @@
           "avgBldgDmg": 1015.5
         }
       },
-      "evpEmpireIndex": 93.0
+      "evpEmpireIndex": 93.0,
+      "label": "薇薇联邦"
     },
     {
       "faction": "MRF_HyperboreaB",
@@ -1230,7 +1273,8 @@
           "avgBldgDmg": 1622.0
         }
       },
-      "evpEmpireIndex": 92.3
+      "evpEmpireIndex": 92.3,
+      "label": "玛鲁秘仪团"
     },
     {
       "faction": "Astarer_Court",
@@ -1258,7 +1302,8 @@
           "avgBldgDmg": 0.0
         }
       },
-      "evpEmpireIndex": 90.6
+      "evpEmpireIndex": 90.6,
+      "label": "羽冠王庭"
     },
     {
       "faction": "Rukaya_DrifterAlliance",
@@ -1286,7 +1331,8 @@
           "avgBldgDmg": 0.0
         }
       },
-      "evpEmpireIndex": 89.7
+      "evpEmpireIndex": 89.7,
+      "label": "卢卡娅漂泊者同盟"
     },
     {
       "faction": "Mincho_Faction",
@@ -1314,7 +1360,8 @@
           "avgBldgDmg": 858.5
         }
       },
-      "evpEmpireIndex": 89.3
+      "evpEmpireIndex": 89.3,
+      "label": "冰霜妻子"
     },
     {
       "faction": "AxolotlWanderingDynasty",
@@ -1342,7 +1389,8 @@
           "avgBldgDmg": 1669.0
         }
       },
-      "evpEmpireIndex": 88.8
+      "evpEmpireIndex": 88.8,
+      "label": "萌螈王朝"
     },
     {
       "faction": "SR_ClanFaction",
@@ -1370,7 +1418,8 @@
           "avgBldgDmg": 428.0
         }
       },
-      "evpEmpireIndex": 88.5
+      "evpEmpireIndex": 88.5,
+      "label": "氏族"
     },
     {
       "faction": "Miho_Faction_Supremacist",
@@ -1398,7 +1447,8 @@
           "avgBldgDmg": 10115.5
         }
       },
-      "evpEmpireIndex": 117.6
+      "evpEmpireIndex": 117.6,
+      "label": "美狐霸权组织"
     },
     {
       "faction": "Roren_RorensiaFaction",
@@ -1426,7 +1476,8 @@
           "avgBldgDmg": 5227.0
         }
       },
-      "evpEmpireIndex": 87.4
+      "evpEmpireIndex": 87.4,
+      "label": "洛伦西亚"
     },
     {
       "faction": "PAS_Faction_FukurouExpress",
@@ -1454,7 +1505,8 @@
           "avgBldgDmg": 1754.5
         }
       },
-      "evpEmpireIndex": 74.5
+      "evpEmpireIndex": 74.5,
+      "label": "猫头鹰速递"
     },
     {
       "faction": "HawkiriaEmpire",
@@ -1482,7 +1534,8 @@
           "avgBldgDmg": 2995.5
         }
       },
-      "evpEmpireIndex": 72.0
+      "evpEmpireIndex": 72.0,
+      "label": "霍基利亚帝国"
     },
     {
       "faction": "EponicRobberFaction",
@@ -1510,7 +1563,8 @@
           "avgBldgDmg": 1501.0
         }
       },
-      "evpEmpireIndex": 71.1
+      "evpEmpireIndex": 71.1,
+      "label": "艾波娜掠盗团"
     },
     {
       "faction": "Milira_Faction",
@@ -1538,7 +1592,8 @@
           "avgBldgDmg": 2702.0
         }
       },
-      "evpEmpireIndex": 71.0
+      "evpEmpireIndex": 71.0,
+      "label": "天空精灵"
     },
     {
       "faction": "SR_Faction",
@@ -1566,7 +1621,8 @@
           "avgBldgDmg": 490.5
         }
       },
-      "evpEmpireIndex": 64.8
+      "evpEmpireIndex": 64.8,
+      "label": "帝国"
     },
     {
       "faction": "SR_SophoditeFaction",
@@ -1594,7 +1650,8 @@
           "avgBldgDmg": 85.0
         }
       },
-      "evpEmpireIndex": 59.0
+      "evpEmpireIndex": 59.0,
+      "label": "索普戴特"
     },
     {
       "faction": "AntyHive_B",
@@ -1622,7 +1679,8 @@
           "avgBldgDmg": 1952.0
         }
       },
-      "evpEmpireIndex": 74.4
+      "evpEmpireIndex": 74.4,
+      "label": "共生蚁巢"
     },
     {
       "faction": "Bori_WC_Faction",
@@ -1650,7 +1708,8 @@
           "avgBldgDmg": 6833.0
         }
       },
-      "evpEmpireIndex": 73.8
+      "evpEmpireIndex": 73.8,
+      "label": "新伊甸园紫藤联盟"
     },
     {
       "faction": "Miho_Faction_Megacorp",
@@ -1678,7 +1737,8 @@
           "avgBldgDmg": 6400.5
         }
       },
-      "evpEmpireIndex": 69.5
+      "evpEmpireIndex": 69.5,
+      "label": "美狐巨企帝国"
     },
     {
       "faction": "Cinder_ESDSP",
@@ -1706,7 +1766,8 @@
           "avgBldgDmg": 3064.5
         }
       },
-      "evpEmpireIndex": 63.9
+      "evpEmpireIndex": 63.9,
+      "label": "摇篮"
     },
     {
       "faction": "AntyHive",
@@ -1734,7 +1795,8 @@
           "avgBldgDmg": 3207.0
         }
       },
-      "evpEmpireIndex": 57.9
+      "evpEmpireIndex": 57.9,
+      "label": "入侵蚁巢"
     },
     {
       "faction": "Mugirl_GiantCorporation",
@@ -1762,7 +1824,8 @@
           "avgBldgDmg": 0.0
         }
       },
-      "evpEmpireIndex": 46.2
+      "evpEmpireIndex": 46.2,
+      "label": "巨型企业"
     },
     {
       "faction": "AntyHive_C",
@@ -1790,7 +1853,8 @@
           "avgBldgDmg": 0.0
         }
       },
-      "evpEmpireIndex": 39.9
+      "evpEmpireIndex": 39.9,
+      "label": "变种蚁巢"
     },
     {
       "faction": "NivarianSurvivorTeam",
@@ -1818,7 +1882,8 @@
           "avgBldgDmg": 280.0
         }
       },
-      "evpEmpireIndex": 18.5
+      "evpEmpireIndex": 18.5,
+      "label": "涅瓦莲幸存者"
     },
     {
       "faction": "CC_ChapchuCity",
@@ -1846,7 +1911,8 @@
           "avgBldgDmg": 0.0
         }
       },
-      "evpEmpireIndex": 16.0
+      "evpEmpireIndex": 16.0,
+      "label": "恰普犬村庄"
     },
     {
       "faction": "RaphaelCult",
@@ -1874,7 +1940,8 @@
           "avgBldgDmg": 0.0
         }
       },
-      "evpEmpireIndex": 13.4
+      "evpEmpireIndex": 13.4,
+      "label": "R4PH31宗派"
     },
     {
       "faction": "Lapin_Turncoat",
@@ -1902,7 +1969,8 @@
           "avgBldgDmg": 1386.5
         }
       },
-      "evpEmpireIndex": 18.2
+      "evpEmpireIndex": 18.2,
+      "label": "拉芬革命军"
     },
     {
       "faction": "HYEmpire",
@@ -1930,7 +1998,8 @@
           "avgBldgDmg": 0.0
         }
       },
-      "evpEmpireIndex": 3.9
+      "evpEmpireIndex": 3.9,
+      "label": "海妍航母打击群"
     },
     {
       "faction": "OA_RK_Faction",
@@ -1958,7 +2027,8 @@
           "avgBldgDmg": 0.0
         }
       },
-      "evpEmpireIndex": 3.9
+      "evpEmpireIndex": 3.9,
+      "label": "金鸢尾兰帝国前哨殖民地"
     }
   ]
 }

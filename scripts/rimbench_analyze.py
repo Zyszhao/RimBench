@@ -12,15 +12,18 @@ import csv
 import html as html_lib
 import json
 import math
+import re
+import tarfile
 import argparse
 import statistics
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from collections import defaultdict
 
 import numpy as np
 
 try:
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageDraw, ImageFont
     HAS_PIL = True
 except ImportError:
     HAS_PIL = False
@@ -62,6 +65,196 @@ def sigmoid(x):
         return 1.0 / (1.0 + z)
     z = math.exp(max(x, -60.0))
     return z / (1.0 + z)
+
+
+CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+
+def has_cjk(s):
+    return bool(s and CJK_RE.search(str(s)))
+
+
+def pick_better_label(existing, candidate, def_name=""):
+    cand = str(candidate or "").strip()
+    if not cand or cand == def_name:
+        return existing or ""
+    ex = str(existing or "").strip()
+    if not ex or ex == def_name:
+        return cand
+    if has_cjk(cand) and not has_cjk(ex):
+        return cand
+    if has_cjk(ex) and not has_cjk(cand):
+        return ex
+    return cand if len(cand) > len(ex) and not ex else ex
+
+
+def def_with_label_text(def_name, label, max_len=None):
+    dn = str(def_name or "")
+    lbl = str(label or "").strip()
+    if lbl and lbl.lower() != dn.lower() and lbl not in dn:
+        out = f"{dn} ({lbl})"
+    else:
+        out = dn
+    if max_len and len(out) > max_len:
+        return out[: max_len - 1] + "…"
+    return out
+
+
+def def_with_label_html(def_name, label):
+    dn = str(def_name or "")
+    lbl = str(label or "").strip()
+    if lbl and lbl.lower() != dn.lower():
+        return f"<code>{html_lib.escape(dn)}</code> <span class='def-label'>{html_lib.escape(lbl)}</span>"
+    return f"<code>{html_lib.escape(dn)}</code>"
+
+
+def load_zh_definjected_labels():
+    """Best-effort scan of ChineseSimplified DefInjected XMLs (for Vanilla/DLC/Mods) to fill any non-CJK labels."""
+    out = {"FactionDef": {}, "ThingDef": {}, "PawnKindDef": {}}
+    mods_cfg = os.path.expandvars(r"%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Config\ModsConfig.xml")
+    search_roots = [
+        r"e:\SteamLibrary\steamapps\common\RimWorld\Data",
+        r"e:\SteamLibrary\steamapps\common\RimWorld\Mods",
+        r"e:\SteamLibrary\steamapps\workshop\content\294100",
+    ]
+    if not os.path.isfile(mods_cfg):
+        return out
+    try:
+        active_pids = {
+            li.text.strip().lower()
+            for li in ET.parse(mods_cfg).getroot().findall("./activeMods/li")
+            if li.text
+        }
+    except Exception:
+        return out
+
+    mod_dirs = []
+    for root in search_roots:
+        if not os.path.isdir(root):
+            continue
+        try:
+            for d in os.listdir(root):
+                mp = os.path.join(root, d)
+                about = os.path.join(mp, "About", "About.xml")
+                if not os.path.isfile(about):
+                    continue
+                try:
+                    ar = ET.parse(about).getroot()
+                    pid = (ar.findtext("packageId") or "").strip().lower()
+                    if pid in active_pids:
+                        mod_dirs.append(mp)
+                except Exception:
+                    continue
+        except Exception:
+            continue
+
+    def parse_definjected_xml(xml_bytes, def_kind):
+        try:
+            zr = ET.fromstring(xml_bytes)
+        except Exception:
+            return
+        bucket = out.get(def_kind)
+        if bucket is None:
+            return
+        for el in zr:
+            if not isinstance(el.tag, str) or not el.text:
+                continue
+            if el.tag.endswith(".label") and el.tag.count(".") == 1:
+                dn = el.tag[:-6]
+                bucket[dn] = pick_better_label(bucket.get(dn, ""), el.text.strip(), dn)
+
+    for mp in mod_dirs:
+        folders = [mp]
+        for sub in ("1.7", "1.6", "1.5", "Common"):
+            sp = os.path.join(mp, sub)
+            if os.path.isdir(sp):
+                folders.append(sp)
+        for folder in folders:
+            lang_root = os.path.join(folder, "Languages")
+            if not os.path.isdir(lang_root):
+                continue
+            try:
+                entries = os.listdir(lang_root)
+            except Exception:
+                continue
+            for entry in entries:
+                if not entry.startswith("ChineseSimplified"):
+                    continue
+                fe = os.path.join(lang_root, entry)
+                if os.path.isdir(fe):
+                    for def_kind in ("FactionDef", "ThingDef", "PawnKindDef"):
+                        zdir = os.path.join(fe, "DefInjected", def_kind)
+                        if os.path.isdir(zdir):
+                            for dp, _, fns in os.walk(zdir):
+                                for fn in fns:
+                                    if fn.endswith(".xml"):
+                                        try:
+                                            with open(os.path.join(dp, fn), "rb") as f:
+                                                parse_definjected_xml(f.read(), def_kind)
+                                        except Exception:
+                                            pass
+                elif entry.endswith(".tar") and os.path.isfile(fe):
+                    try:
+                        with tarfile.open(fe) as tf:
+                            for m in tf.getmembers():
+                                if not m.name.endswith(".xml"):
+                                    continue
+                                for def_kind in ("FactionDef", "ThingDef", "PawnKindDef"):
+                                    if f"DefInjected/{def_kind}/" in m.name:
+                                        ef = tf.extractfile(m)
+                                        if ef:
+                                            parse_definjected_xml(ef.read(), def_kind)
+                    except Exception:
+                        pass
+    return out
+
+
+def build_zh_label_maps(manifest, static_data, range_rows):
+    zh_disk = load_zh_definjected_labels()
+    fac_labels = dict(zh_disk.get("FactionDef", {}))
+    pk_labels = dict(zh_disk.get("PawnKindDef", {}))
+    wep_labels = dict(zh_disk.get("ThingDef", {}))
+    wep_pid_map = {}
+    mod_names = {}
+
+    for m in manifest.get("Mods", []):
+        pid = (m.get("PackageId") or "").lower()
+        if pid:
+            mod_names[pid] = m.get("ModName") or pid
+
+    for cf in manifest.get("CombatFactions", []):
+        dn = cf.get("DefName", "")
+        pid = (cf.get("PackageId") or "").lower()
+        if pid and cf.get("ModName"):
+            mod_names.setdefault(pid, cf.get("ModName"))
+        if dn:
+            fac_labels[dn] = pick_better_label(fac_labels.get(dn, ""), cf.get("Label", ""), dn)
+        for pk in cf.get("PawnKinds", []):
+            pk_dn = pk.get("DefName", "")
+            if pk_dn:
+                pk_labels[pk_dn] = pick_better_label(pk_labels.get(pk_dn, ""), pk.get("Label", ""), pk_dn)
+
+    for w in static_data.get("weapons", []):
+        dn = w.get("defName", "")
+        if not dn:
+            continue
+        pid = (w.get("pid") or "").lower()
+        if pid:
+            wep_pid_map[dn] = pid
+            if w.get("modName"):
+                mod_names.setdefault(pid, w.get("modName"))
+        wep_labels[dn] = pick_better_label(wep_labels.get(dn, ""), w.get("label", ""), dn)
+
+    for r in range_rows:
+        dn = r.get("weapon_def", "")
+        if not dn:
+            continue
+        pid = (r.get("mod_package_id") or "").lower()
+        if pid and dn not in wep_pid_map:
+            wep_pid_map[dn] = pid
+        wep_labels[dn] = pick_better_label(wep_labels.get(dn, ""), r.get("weapon_label", ""), dn)
+
+    return fac_labels, pk_labels, wep_labels, wep_pid_map, mod_names
 
 
 def load_merged_outboxes(outbox_dirs):
@@ -853,14 +1046,24 @@ def audit_design_mismatches(static_map):
     return mismatches
 
 
-def reverse_solve_anomalies(static_map, range_rows, pk_summary, fidelity_rep):
+def reverse_solve_anomalies(static_map, range_rows, pk_summary, fidelity_rep, fac_to_mod=None, fac_labels=None, pk_labels=None, wep_labels=None, mod_names=None):
     anomalies = []
+    fac_to_mod = fac_to_mod or {}
+    fac_labels = fac_labels or {}
+    pk_labels = pk_labels or {}
+    wep_labels = wep_labels or {}
+    mod_names = mod_names or {}
 
     if fidelity_rep and not fidelity_rep.get("Passed", True):
         anomalies.append({
             "severity": "CRITICAL",
             "category": "FastStepperFidelity",
             "subject": "FastStepper",
+            "defName": "FastStepper",
+            "label": "加速步进保真检查",
+            "mode": "",
+            "pid": "zyszhao.rimbench",
+            "modName": "RimBench (系统框架)",
             "evidence": fidelity_rep.get("Summary", ""),
             "diagnosis": "1x 常规步进与 FastStepper 存在超过阈值的偏差，可能有模组在 Unity Update()/Time.deltaTime 中写了实时计时器。",
             "suggestion": "启用 --fallback-1x 降级步进，或排查日志中偏差最大的具体模组组件。"
@@ -870,8 +1073,16 @@ def reverse_solve_anomalies(static_map, range_rows, pk_summary, fidelity_rep):
     for r in range_rows:
         by_wm[(r["weapon_def"], r["mode"])].append(r)
 
+    def w_meta(wdef, rows):
+        st = static_map.get(wdef) or {}
+        pid = (st.get("pid") or (rows[0].get("mod_package_id") if rows else "") or "unknown").lower()
+        mname = st.get("modName") or mod_names.get(pid, pid)
+        lbl = wep_labels.get(wdef) or st.get("label") or (rows[0].get("weapon_label") if rows else "") or ""
+        return pid, mname, lbl
+
     for (wdef, mode), rows in by_wm.items():
         st = static_map.get(wdef)
+        pid, mname, wlbl = w_meta(wdef, rows)
         r1_base_cata = [r for r in rows if r["scenario"] == "R1_Standard" and r["profile"] == "Baseline" and r["target_armor"] == "Cataphract" and ival(r, "skill", 10) == 10 and ival(r, "target_cover", 0) == 0]
         r1_base_s15 = [r for r in rows if r["scenario"] == "R1_Standard" and r["profile"] == "Baseline" and ival(r, "skill", 10) == 15]
         r1_dark_cent = [r for r in rows if r["scenario"] == "R1_Standard" and r["profile"] == "HyperSpeedDarkCentipede" and r["scenario"] == "R1_Standard"]
@@ -903,6 +1114,11 @@ def reverse_solve_anomalies(static_map, range_rows, pk_summary, fidelity_rep):
                     "severity": "HIGH",
                     "category": "HiddenMechanicOverperform",
                     "subject": f"{wdef}[{mode}]",
+                    "defName": wdef,
+                    "label": wlbl,
+                    "mode": mode,
+                    "pid": pid,
+                    "modName": mname,
                     "evidence": f"实测DPS={live_dps:.2f} vs 静态理论={theo_dps:.2f} (兑现率 η={eta:.2f}x)",
                     "diagnosis": "；".join(causes),
                     "suggestion": "使用 decompiler MCP 核查该武器的自定义 Verb/Projectile/DamageWorker。"
@@ -919,6 +1135,11 @@ def reverse_solve_anomalies(static_map, range_rows, pk_summary, fidelity_rep):
                     "severity": "MEDIUM",
                     "category": "AssignmentUnderperform",
                     "subject": f"{wdef}[{mode}]",
+                    "defName": wdef,
+                    "label": wlbl,
+                    "mode": mode,
+                    "pid": pid,
+                    "modName": mname,
                     "evidence": f"实测DPS={live_dps:.2f} vs 静态理论={theo_dps:.2f} (兑现率 η={eta:.2f}x)",
                     "diagnosis": "；".join(causes),
                     "suggestion": "检查该武器 XML 赋值、射程与自定义 C# 补丁是否按预期触发。"
@@ -932,6 +1153,11 @@ def reverse_solve_anomalies(static_map, range_rows, pk_summary, fidelity_rep):
                     "severity": "HIGH",
                     "category": "SkillScalingInstantKill",
                     "subject": f"{wdef}[{mode}]",
+                    "defName": wdef,
+                    "label": wlbl,
+                    "mode": mode,
+                    "pid": pid,
+                    "modName": mname,
                     "evidence": f"10级要害率 {fval(s10,'vital_hit_rate')*100:.0f}%/即死{ival(s10,'instant_kills')} -> 15级要害率 {fval(s15,'vital_hit_rate')*100:.0f}%/即死{ival(s15,'instant_kills')}",
                     "diagnosis": "检测到随射击等级非线性暴涨的锁要害/即死机制。",
                     "suggestion": "不可仅凭 10 级 DPSA 评价，需按高射术实战 TTK 与 EvP 致死毒性单独限额。"
@@ -947,6 +1173,11 @@ def reverse_solve_anomalies(static_map, range_rows, pk_summary, fidelity_rep):
                     "severity": "MEDIUM",
                     "category": "MetaEndgameInflation",
                     "subject": f"{wdef}[{mode}]",
+                    "defName": wdef,
+                    "label": wlbl,
+                    "mode": mode,
+                    "pid": pid,
+                    "modName": mname,
                     "evidence": f"白板骑士DPS={b_dps:.2f} -> 极速夜战蜈蚣单靶={d_dps:.2f} (集群含流弹={sw_dps:.2f}, 膨胀 {ratio:.1f}x)",
                     "diagnosis": "预热占比高或基础精度偏低但在夜战+大体型下吃满命中，导致后期构筑输出暴涨。",
                     "suggestion": "如需防后期构筑崩盘，应将部分耗时从 warmupTime 转移至 RangedWeapon_Cooldown。"
@@ -961,6 +1192,11 @@ def reverse_solve_anomalies(static_map, range_rows, pk_summary, fidelity_rep):
                     "severity": "HIGH",
                     "category": "KillboxFriendlyFire",
                     "subject": f"{wdef}[{mode}] ({kr['scenario']})",
+                    "defName": wdef,
+                    "label": wlbl,
+                    "mode": f"{mode} · {kr['scenario']}",
+                    "pid": pid,
+                    "modName": mname,
                     "evidence": f"友伤={ff:.1f} (占总输出 {ff_ratio*100:.1f}%), 建筑损毁={fval(kr,'building_dmg'):.1f}",
                     "diagnosis": "在标准 Killbox 阵型中极易误伤前排肉盾或拆毁己方掩体。",
                     "suggestion": "检查爆炸/电弧/破片是否缺少敌我过滤（HostileTo），或将其标注为野战专用。"
@@ -969,6 +1205,7 @@ def reverse_solve_anomalies(static_map, range_rows, pk_summary, fidelity_rep):
     for (wdef, mode), rows in by_wm.items():
         if mode == "Normal":
             continue
+        pid, mname, wlbl = w_meta(wdef, rows)
         norm_rows = by_wm.get((wdef, "Normal"), [])
         a_r1 = [r for r in rows if r["scenario"] == "R1_Standard" and r["profile"] == "Baseline"]
         n_r1 = [r for r in norm_rows if r["scenario"] == "R1_Standard" and r["profile"] == "Baseline"]
@@ -980,6 +1217,11 @@ def reverse_solve_anomalies(static_map, range_rows, pk_summary, fidelity_rep):
                     "severity": "MEDIUM",
                     "category": "ActiveModeNoEffect",
                     "subject": f"{wdef}[{mode}]",
+                    "defName": wdef,
+                    "label": wlbl,
+                    "mode": mode,
+                    "pid": pid,
+                    "modName": mname,
                     "evidence": f"常态DPS={nd:.2f} vs {mode} DPS={ad:.2f}",
                     "diagnosis": "多模式切换后在实机打靶中未产生可观测输出或伤害类型变化。",
                     "suggestion": "核查该武器的模式切换组件与弹药加载逻辑。"
@@ -989,10 +1231,21 @@ def reverse_solve_anomalies(static_map, range_rows, pk_summary, fidelity_rep):
         if p["samples"] < 3:
             continue
         if p["valueRatio"] > 1.55 or p["valueRatio"] < 0.55:
+            fac_dn = p["faction"]
+            pk_dn = p["pawnKind"]
+            f_pid = fac_to_mod.get(fac_dn, "unknown")
+            f_lbl = fac_labels.get(fac_dn, "")
+            pk_lbl = pk_labels.get(pk_dn, "")
+            comb_lbl = " / ".join([x for x in (f_lbl, pk_lbl) if x])
             anomalies.append({
                 "severity": "HIGH" if p["valueRatio"] > 1.8 else "MEDIUM",
                 "category": "CombatPowerMispricing",
-                "subject": f"{p['faction']} / {p['pawnKind']}",
+                "subject": f"{fac_dn} / {pk_dn}",
+                "defName": f"{fac_dn} / {pk_dn}",
+                "label": comb_lbl,
+                "mode": "",
+                "pid": f_pid,
+                "modName": mod_names.get(f_pid, f_pid),
                 "evidence": f"当前 combatPower={p['combatPower']:.0f}, 实测每百点价值比={p['valueRatio']:.2f}x (均伤 {p['avgDmg']:.0f}, 存活率 {p['survRate']*100:.0f}%)",
                 "diagnosis": "该兵种在同分斗蛐蛐中的实际战场价值严重偏离其 combatPower 标价。",
                 "suggestion": f"反向推算建议 combatPower ≈ {p['suggestedCombatPower']}（当前 {p['combatPower']:.0f}）。"
@@ -1089,24 +1342,25 @@ def export_decoupled_jsons(report_dir, outbox_dirs, fidelity, bt_bundle, mod_sco
         }, f, ensure_ascii=False, indent=2)
 
 
-def svg_bar_chart(title, items, val_label, color="#3b82f6", width=820, height=340, top_n=18):
+def svg_bar_chart(title, items, val_label, color="#3b82f6", width=920, height=340, top_n=18):
     if not items:
         return f"<div class='empty'>暂无 {html_lib.escape(title)} 数据</div>"
     top = items[:top_n]
     max_v = max(0.1, max(v for _, v in top))
     row_h = 22
     h = max(height, 55 + len(top) * row_h)
-    left_pad = 240
-    right_pad = 75
+    left_pad = 320
+    right_pad = 72
     bar_max_w = width - left_pad - right_pad
     lines = [f'<svg viewBox="0 0 {width} {h}" width="100%" class="chart-svg" style="max-width:{width}px;">']
     lines.append(f'<text x="16" y="28" class="svg-title" font-size="15" font-weight="700">{html_lib.escape(title)} ({html_lib.escape(val_label)})</text>')
     for i, (lbl, val) in enumerate(top):
         y = 46 + i * row_h
         bw = (val / max_v) * bar_max_w
-        short_lbl = lbl if len(lbl) <= 28 else lbl[:27] + "…"
-        lines.append(f'<text x="{left_pad - 8}" y="{y + 14}" class="svg-label" font-size="11.5" text-anchor="end">{html_lib.escape(short_lbl)}</text>')
-        lines.append(f'<rect x="{left_pad}" y="{y + 2}" width="{bw:.1f}" height="15" rx="3" fill="{color}"/>')
+        short_lbl = lbl if len(lbl) <= 38 else lbl[:37] + "…"
+        full_esc = html_lib.escape(f"{lbl}: {val:.1f}", quote=True)
+        lines.append(f'<text x="{left_pad - 8}" y="{y + 14}" class="svg-label" font-size="11.5" text-anchor="end"><title>{full_esc}</title>{html_lib.escape(short_lbl)}</text>')
+        lines.append(f'<rect x="{left_pad}" y="{y + 2}" width="{bw:.1f}" height="15" rx="3" fill="{color}"><title>{full_esc}</title></rect>')
         lines.append(f'<text x="{left_pad + bw + 6:.1f}" y="{y + 14}" class="svg-val" font-size="11.5">{val:.1f}</text>')
     lines.append("</svg>")
     return "\n".join(lines)
@@ -1301,23 +1555,454 @@ def svg_scatter_residual(points, width=820, height=400):
 <div id="sc-panel-raw" class="sc-panel" style="display:none">{raw_svg}</div>"""
 
 
+def _load_zh_font(size, bold=False):
+    if not HAS_PIL:
+        return None
+    candidates = (
+        [r"C:\Windows\Fonts\msyhbd.ttc", r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\simhei.ttf"]
+        if bold else
+        [r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\simhei.ttf", r"C:\Windows\Fonts\msyhbd.ttc"]
+    )
+    for fp in candidates:
+        if os.path.isfile(fp):
+            try:
+                return ImageFont.truetype(fp, size)
+            except Exception:
+                continue
+    return ImageFont.load_default()
+
+
+def render_killbox_diagrams(charts_dir):
+    """Render 1:1 coordinate-accurate RimBench Killbox tactical schematics (from BenchSandbox.cs & ArenaTrial.cs)."""
+    if not HAS_PIL:
+        return
+    os.makedirs(charts_dir, exist_ok=True)
+    f_title = _load_zh_font(20, bold=True)
+    f_sub = _load_zh_font(13, bold=False)
+    f_leg = _load_zh_font(14, bold=False)
+    f_lbl = _load_zh_font(12, bold=True)
+    f_tiny = _load_zh_font(11, bold=False)
+
+    COL_BG = (11, 18, 32)
+    COL_FLOOR = (30, 41, 59)
+    COL_GRID = (45, 58, 79)
+    COL_WALL = (100, 116, 139)
+    COL_WALL_EDGE = (148, 163, 184)
+    COL_SANDBAG = (217, 119, 6)
+    COL_DEF_PRIMARY = (56, 189, 248)
+    COL_DEF_EXTRA = (14, 165, 233)
+    COL_MELEE = (34, 197, 94)
+    COL_TURRET = (168, 85, 247)
+    COL_POWER = (250, 204, 21)
+    COL_ENEMY = (239, 68, 68)
+    COL_TEXT = (241, 245, 249)
+    COL_MUTED = (148, 163, 184)
+
+    def draw_tile_box(draw, gx, gy, tile, fill, outline=None, inset=1):
+        x0 = gx + inset
+        y0 = gy + inset
+        x1 = gx + tile - inset
+        y1 = gy + tile - inset
+        draw.rectangle([x0, y0, x1, y1], fill=fill, outline=outline)
+
+    def draw_legend_item(draw, x, y, color, text, shape="square"):
+        if shape == "circle":
+            draw.ellipse([x, y + 2, x + 16, y + 18], fill=color, outline=(255, 255, 255))
+        elif shape == "diamond":
+            cx, cy = x + 8, y + 10
+            draw.polygon([(cx, cy - 8), (cx + 8, cy), (cx, cy + 8), (cx - 8, cy)], fill=color, outline=(255, 255, 255))
+        else:
+            draw.rectangle([x, y + 2, x + 16, y + 18], fill=color, outline=(226, 232, 240))
+        draw.text((x + 24, y + 1), text, fill=COL_TEXT, font=f_leg)
+
+    # 1) R4-A KillboxArc & R4-B KillboxEvP (24-tile firing gallery: dx in [-11..11], dz in [-16..19])
+    tile = 22
+    dx_min, dx_max = -11, 11
+    dz_min, dz_max = -16, 19
+    cols = dx_max - dx_min + 1
+    rows = dz_max - dz_min + 1
+    ox, oy = 32, 74
+    legend_w = 365
+    w = ox + cols * tile + legend_w + 24
+    h = oy + rows * tile + 30
+    img = Image.new("RGB", (w, h), COL_BG)
+    draw = ImageDraw.Draw(img)
+
+    draw.text((ox, 16), "RimBench 标准阵地示意图 1：R4-A 弧形枪线 & R4-B KillboxEvP（24 格射距）", fill=COL_TEXT, font=f_title)
+    draw.text((ox, 44), "对应源码 BenchSandbox.BuildKillboxArc() 与 ArenaTrial KillboxEvP：混凝土防滑地面 · 1 格北向入口通道 + 减速沙袋廊", fill=COL_MUTED, font=f_sub)
+
+    def cell_xy_arc(dx, dz):
+        return ox + (dx - dx_min) * tile, oy + (dz_max - dz) * tile
+
+    for dx in range(dx_min, dx_max + 1):
+        for dz in range(dz_min, dz_max + 1):
+            gx, gy = cell_xy_arc(dx, dz)
+            draw.rectangle([gx, gy, gx + tile, gy + tile], fill=COL_FLOOR, outline=COL_GRID)
+
+    for dz in range(-15, 19):
+        for wx in (-10, 10):
+            gx, gy = cell_xy_arc(wx, dz)
+            draw_tile_box(draw, gx, gy, tile, COL_WALL, COL_WALL_EDGE)
+    for dx in range(-10, 11):
+        gx, gy = cell_xy_arc(dx, -15)
+        draw_tile_box(draw, gx, gy, tile, COL_WALL, COL_WALL_EDGE)
+        if dx != 0:
+            gx2, gy2 = cell_xy_arc(dx, 12)
+            draw_tile_box(draw, gx2, gy2, tile, COL_WALL, COL_WALL_EDGE)
+
+    for dz in range(13, 17):
+        gx, gy = cell_xy_arc(0, dz)
+        draw_tile_box(draw, gx, gy, tile, COL_SANDBAG, (253, 224, 71), inset=3)
+        for wx in (-1, 1):
+            gxw, gyw = cell_xy_arc(wx, dz)
+            draw_tile_box(draw, gxw, gyw, tile, COL_WALL, COL_WALL_EDGE)
+
+    for dx in range(-4, 5):
+        gx, gy = cell_xy_arc(dx, -11)
+        if abs(dx) % 2 == 1:
+            draw_tile_box(draw, gx, gy, tile, COL_WALL, COL_WALL_EDGE)
+        else:
+            draw_tile_box(draw, gx, gy, tile, COL_SANDBAG, (253, 224, 71), inset=3)
+
+    slot_offsets = [0, -2, 2, -4, 4, -1, 1, -3, 3, -5]
+    for idx, dx in enumerate(slot_offsets, 1):
+        gx, gy = cell_xy_arc(dx, -12)
+        col_d = COL_DEF_PRIMARY if idx <= 5 else COL_DEF_EXTRA
+        draw.ellipse([gx + 3, gy + 3, gx + tile - 3, gy + tile - 3], fill=col_d, outline=(255, 255, 255))
+        draw.text((gx + (6 if idx < 10 else 3), gy + 4), str(idx), fill=(2, 6, 23), font=f_tiny)
+
+    for tx in (-6, 6):
+        gx, gy = cell_xy_arc(tx, -9)
+        cx, cy = gx + tile // 2, gy + tile // 2
+        draw.polygon([(cx, gy + 2), (gx + tile - 2, cy), (cx, gy + tile - 2), (gx + 2, cy)], fill=COL_TURRET, outline=(255, 255, 255))
+        px, py = cell_xy_arc(tx, -11)
+        draw_tile_box(draw, px, py, tile, COL_POWER, (255, 255, 255), inset=3)
+        draw.text((px + 5, py + 4), "电", fill=(15, 23, 42), font=f_tiny)
+
+    for dx in range(-2, 3):
+        gx, gy = cell_xy_arc(dx, 18)
+        draw.ellipse([gx + 4, gy + 4, gx + tile - 4, gy + tile - 4], fill=COL_ENEMY, outline=(254, 202, 202))
+
+    mx = cell_xy_arc(-7, 0)[0] + tile // 2
+    my_top = cell_xy_arc(-7, 12)[1] + tile // 2
+    my_bot = cell_xy_arc(-7, -12)[1] + tile // 2
+    draw.line([(mx, my_top), (mx, my_bot)], fill=(56, 189, 248), width=2)
+    draw.line([(mx - 6, my_top), (mx + 6, my_top)], fill=(56, 189, 248), width=2)
+    draw.line([(mx - 6, my_bot), (mx + 6, my_bot)], fill=(56, 189, 248), width=2)
+    draw.rectangle([mx - 34, (my_top + my_bot) // 2 - 11, mx + 34, (my_top + my_bot) // 2 + 11], fill=(15, 23, 42), outline=(56, 189, 248))
+    draw.text((mx - 26, (my_top + my_bot) // 2 - 8), "24 格射距", fill=(125, 211, 252), font=f_tiny)
+
+    lx = ox + cols * tile + 22
+    ly = oy + 8
+    draw.rectangle([lx - 10, ly - 8, w - 16, h - 24], fill=(15, 23, 42), outline=(51, 65, 85))
+    draw.text((lx, ly), "图例与实机参数说明", fill=(248, 250, 252), font=f_lbl)
+    ly += 30
+    draw_legend_item(draw, lx, ly, COL_WALL, "花岗岩墙体（75% 掩体 / 入口隔墙）")
+    ly += 26
+    draw_legend_item(draw, lx, ly, COL_SANDBAG, "布制沙袋（50% 掩体 / 入口减速廊）")
+    ly += 26
+    draw_legend_item(draw, lx, ly, COL_DEF_PRIMARY, "守军主枪位 1~5（R4-A & 1500pt EvP）", "circle")
+    ly += 26
+    draw_legend_item(draw, lx, ly, COL_DEF_EXTRA, "守军扩展位 6~10（5500pt 8人 / 10000pt 10人）", "circle")
+    ly += 26
+    draw_legend_item(draw, lx, ly, COL_TURRET, "R4-B 侧翼迷你机枪塔 (Turret_MiniTurret x2)", "diamond")
+    ly += 26
+    draw_legend_item(draw, lx, ly, COL_POWER, "无限能源电池供电 (VanometricPowerCell x2)")
+    ly += 26
+    draw_legend_item(draw, lx, ly, COL_ENEMY, "袭击队刷出与 1 格门洞漏斗入口", "circle")
+    ly += 36
+    notes_arc = [
+        "【R4-A 玩家端武器防线】(R4A_KillboxArc)",
+        "• 5 名 10 级枪手穿海军甲持待测武器，",
+        "  迎战 15 人防弹甲/海甲 或 6 只机械蜈蚣。",
+        "• 重点监控：流弹收益、友军误伤、拆墙率。",
+        "",
+        "【R4-B 敌方袭击破阵】(KillboxEvP)",
+        "• 1500pt: 5 突击步枪手(防弹甲) + 2 机枪塔",
+        "• 5500pt: 8 电荷步枪手(海军甲) + 2 机枪塔",
+        "• 10000pt: 10 电荷步枪手(海军甲) + 2 机枪塔",
+        "• 独立计算破阵率、守军损失与反炮塔毒性。",
+    ]
+    for line in notes_arc:
+        if line:
+            c = (250, 204, 21) if line.startswith("【") else COL_MUTED
+            draw.text((lx, ly), line, fill=c, font=f_sub)
+        ly += 22
+    img.save(os.path.join(charts_dir, "killbox_arc_evp.png"))
+
+    # 2) R4-A KillboxChoke (14-tile 3v1 melee-block shotgun box: dx in [-7..7], dz in [-10..10])
+    tile2 = 28
+    dx2_min, dx2_max = -7, 7
+    dz2_min, dz2_max = -10, 10
+    cols2 = dx2_max - dx2_min + 1
+    rows2 = dz2_max - dz2_min + 1
+    ox2, oy2 = 32, 74
+    legend_w2 = 375
+    w2 = ox2 + cols2 * tile2 + legend_w2 + 24
+    h2 = oy2 + rows2 * tile2 + 30
+    img2 = Image.new("RGB", (w2, h2), COL_BG)
+    d2 = ImageDraw.Draw(img2)
+
+    d2.text((ox2, 16), "RimBench 标准阵地示意图 2：R4-A 近战堵门盒 KillboxChoke（14 格纵深）", fill=COL_TEXT, font=f_title)
+    d2.text((ox2, 44), "对应源码 BenchSandbox.BuildKillboxChoke()：经典 3v1 堵门位 + 零友伤区（4 格内后排倾泻）", fill=COL_MUTED, font=f_sub)
+
+    def cell_xy_choke(dx, dz):
+        return ox2 + (dx - dx2_min) * tile2, oy2 + (dz2_max - dz) * tile2
+
+    for dx in range(dx2_min, dx2_max + 1):
+        for dz in range(dz2_min, dz2_max + 1):
+            gx, gy = cell_xy_choke(dx, dz)
+            d2.rectangle([gx, gy, gx + tile2, gy + tile2], fill=COL_FLOOR, outline=COL_GRID)
+
+    for dz in range(-9, 10):
+        for wx in (-6, 6):
+            gx, gy = cell_xy_choke(wx, dz)
+            draw_tile_box(d2, gx, gy, tile2, COL_WALL, COL_WALL_EDGE)
+    for dx in range(-6, 7):
+        gx, gy = cell_xy_choke(dx, -9)
+        draw_tile_box(d2, gx, gy, tile2, COL_WALL, COL_WALL_EDGE)
+        if dx != 0:
+            gx2, gy2 = cell_xy_choke(dx, 5)
+            draw_tile_box(d2, gx2, gy2, tile2, COL_WALL, COL_WALL_EDGE)
+
+    cdx, cdy = cell_xy_choke(0, 5)
+    d2.rectangle([cdx + 2, cdy + 2, cdx + tile2 - 2, cdy + tile2 - 2], outline=(250, 204, 21), width=2)
+    d2.text((cdx + 4, cdy + 7), "门洞", fill=(250, 204, 21), font=f_tiny)
+
+    for idx, dx in enumerate((-1, 0, 1), 1):
+        gx, gy = cell_xy_choke(dx, 4)
+        d2.ellipse([gx + 4, gy + 4, gx + tile2 - 4, gy + tile2 - 4], fill=COL_MELEE, outline=(255, 255, 255))
+        d2.text((gx + 8, gy + 6), f"M{idx}", fill=(2, 6, 23), font=f_tiny)
+
+    for idx, dx in enumerate((-2, -1, 0, 1, 2), 1):
+        gx, gy = cell_xy_choke(dx, 2)
+        col_s = COL_DEF_PRIMARY if idx <= 4 else (71, 85, 105)
+        d2.ellipse([gx + 4, gy + 4, gx + tile2 - 4, gy + tile2 - 4], fill=col_s, outline=(255, 255, 255))
+        d2.text((gx + 8, gy + 6), f"S{idx}" if idx <= 4 else "备", fill=(2, 6, 23) if idx <= 4 else COL_TEXT, font=f_tiny)
+
+    for dx in range(-2, 3):
+        gx, gy = cell_xy_choke(dx, 8)
+        d2.ellipse([gx + 5, gy + 5, gx + tile2 - 5, gy + tile2 - 5], fill=COL_ENEMY, outline=(254, 202, 202))
+
+    mx2 = cell_xy_choke(-4, 0)[0] + tile2 // 2
+    my2_top = cell_xy_choke(-4, 5)[1] + tile2 // 2
+    my2_bot = cell_xy_choke(-4, -9)[1] + tile2 // 2
+    d2.line([(mx2, my2_top), (mx2, my2_bot)], fill=(34, 197, 94), width=2)
+    d2.line([(mx2 - 6, my2_top), (mx2 + 6, my2_top)], fill=(34, 197, 94), width=2)
+    d2.line([(mx2 - 6, my2_bot), (mx2 + 6, my2_bot)], fill=(34, 197, 94), width=2)
+    d2.rectangle([mx2 - 36, (my2_top + my2_bot) // 2 - 11, mx2 + 36, (my2_top + my2_bot) // 2 + 11], fill=(15, 23, 42), outline=(34, 197, 94))
+    d2.text((mx2 - 28, (my2_top + my2_bot) // 2 - 8), "14 格纵深", fill=(134, 239, 172), font=f_tiny)
+
+    lx2 = ox2 + cols2 * tile2 + 22
+    ly2 = oy2 + 8
+    d2.rectangle([lx2 - 10, ly2 - 8, w2 - 16, h2 - 24], fill=(15, 23, 42), outline=(51, 65, 85))
+    d2.text((lx2, ly2), "图例与堵门盒规则", fill=(248, 250, 252), font=f_lbl)
+    ly2 += 30
+    draw_legend_item(d2, lx2, ly2, COL_WALL, "花岗岩封闭盒壁（6×14 短兵接触盒）")
+    ly2 += 28
+    draw_legend_item(d2, lx2, ly2, COL_MELEE, "3v1 前排肉盾（海军甲 + 长剑 / 待测近战）", "circle")
+    ly2 += 28
+    draw_legend_item(d2, lx2, ly2, COL_DEF_PRIMARY, "4 名后排射手（距门洞 3 格，原版零友伤区）", "circle")
+    ly2 += 28
+    draw_legend_item(d2, lx2, ly2, COL_ENEMY, "15 名海军甲敌兵从北口逐批涌入 1 格门洞", "circle")
+    ly2 += 40
+    notes_choke = [
+        "【为什么单独设 R4A_KillboxChoke？】",
+        "• 专门检验链式霰弹枪、冲锋枪、近战武器与",
+        "  爆炸/电弧武器在极短距贴脸环境下的真实表现。",
+        "• 原版机制：射手距前排 ≤4 格无枪弹误伤；",
+        "  但若武器带 AOE/溅射/反伤，会直接炸伤",
+        "  前排肉盾与自毁门框（在异常清单中标红）。",
+    ]
+    for line in notes_choke:
+        if line:
+            c = (134, 239, 172) if line.startswith("【") else COL_MUTED
+            d2.text((lx2, ly2), line, fill=c, font=f_sub)
+        ly2 += 24
+    img2.save(os.path.join(charts_dir, "killbox_choke.png"))
+
+
+def build_weapon_tabs_payload(range_rows, static_map, wep_labels, mod_names, weapon_anomalies):
+    """Build per-mode weapon leaderboard datasets + weapon anomalies (last tab)."""
+    grouped = defaultdict(list)
+    for r in range_rows:
+        dn = r.get("weapon_def", "")
+        if not dn:
+            continue
+        grouped[(dn, r.get("mode", "Normal"))].append(r)
+
+    def meta_for(dn, rows):
+        st = static_map.get(dn) or {}
+        pid = (st.get("pid") or (rows[0].get("mod_package_id") if rows else "") or "unknown").lower()
+        mname = st.get("modName") or mod_names.get(pid, pid)
+        lbl = wep_labels.get(dn) or st.get("label") or (rows[0].get("weapon_label") if rows else "") or ""
+        return st, pid, mname, lbl
+
+    def pick_best(rows, **conds):
+        best = None
+        best_dps = -1.0
+        for r in rows:
+            ok = True
+            for k, v in conds.items():
+                if k in ("skill", "target_cover"):
+                    if ival(r, k, 0) != v:
+                        ok = False
+                        break
+                else:
+                    if r.get(k) != v:
+                        ok = False
+                        break
+            if ok:
+                d = fval(r, "measured_dps")
+                if best is None or d > best_dps:
+                    best = r
+                    best_dps = d
+        return best
+
+    t_base, t_dark, t_f30, t_f35, t_kb = [], [], [], [], []
+    for (dn, mode), rows in grouped.items():
+        st, pid, mname, lbl = meta_for(dn, rows)
+        rng = float(st.get("range", 0) or 0)
+        cost = float(st.get("silverCostEst", 0) or 0)
+        tech = st.get("techTier", "")
+        search_txt = f"{dn} {lbl} {mode} {mname} {pid}".lower()
+
+        r_base = pick_best(rows, scenario="R1_Standard", profile="Baseline", target_armor="Cataphract", skill=10, target_cover=0)
+        if r_base:
+            theo = float(st.get("p1_realCata", 0.0) or 0.0)
+            dps = round(fval(r_base, "measured_dps"), 2)
+            eta = round(dps / theo, 2) if (theo > 0.05 and mode == "Normal" and not st.get("isMelee")) else None
+            t_base.append({
+                "defName": dn, "label": lbl, "mode": mode, "pid": pid, "modName": mname, "search": search_txt,
+                "dps": dps, "theo": round(theo, 2) if theo > 0 else None, "eta": eta,
+                "hitRate": round(fval(r_base, "hit_rate") * 100, 1),
+                "vitalRate": round(fval(r_base, "vital_hit_rate") * 100, 1),
+                "dmg3s": round(fval(r_base, "dmg_first_3s"), 1),
+                "volley": round(fval(r_base, "first_volley_dmg"), 1),
+                "cyc": round(fval(r_base, "measured_cycle_sec"), 2),
+                "range": round(rng, 1), "cost": round(cost, 0), "techTier": tech,
+            })
+
+        r_dark = pick_best(rows, scenario="R1_Standard", profile="HyperSpeedDarkCentipede")
+        if r_dark:
+            r_sw = pick_best(rows, scenario="R2_Swarm", profile="HyperSpeedDarkCentipede")
+            d_dps = round(fval(r_dark, "measured_dps"), 2)
+            b_ref = max(0.1, fval(r_base, "measured_dps")) if r_base else None
+            t_dark.append({
+                "defName": dn, "label": lbl, "mode": mode, "pid": pid, "modName": mname, "search": search_txt,
+                "dps": d_dps,
+                "swarmDps": round(fval(r_sw, "measured_dps"), 2) if r_sw else None,
+                "theoDark": round(float(st.get("p4_darkCentSingle", 0.0) or 0.0), 2) if st.get("p4_darkCentSingle") else None,
+                "ratio": round(d_dps / b_ref, 2) if b_ref else None,
+                "hitRate": round(fval(r_dark, "hit_rate") * 100, 1),
+                "dmg3s": round(fval(r_dark, "dmg_first_3s"), 1),
+                "volley": round(fval(r_dark, "first_volley_dmg"), 1),
+                "cyc": round(fval(r_dark, "measured_cycle_sec"), 2),
+                "range": round(rng, 1),
+            })
+
+        r_f30_b = pick_best(rows, scenario="R1_Fixed30", profile="Baseline")
+        r_f30_h = pick_best(rows, scenario="R1_Fixed30", profile="HyperSpeed")
+        if r_f30_b or r_f30_h:
+            ref30 = r_f30_h or r_f30_b
+            t_f30.append({
+                "defName": dn, "label": lbl, "mode": mode, "pid": pid, "modName": mname, "search": search_txt,
+                "dpsBase": round(fval(r_f30_b, "measured_dps"), 2) if r_f30_b else 0.0,
+                "dpsHyper": round(fval(r_f30_h, "measured_dps"), 2) if r_f30_h else 0.0,
+                "range": round(rng, 1),
+                "hitRate": round(fval(ref30, "hit_rate") * 100, 1),
+                "dmg5s": round(fval(ref30, "dmg_first_5s"), 1),
+                "volley": round(fval(ref30, "first_volley_dmg"), 1),
+                "cost": round(cost, 0),
+            })
+
+        r_f35_b = pick_best(rows, scenario="R1_Fixed35", profile="Baseline")
+        r_f35_h = pick_best(rows, scenario="R1_Fixed35", profile="HyperSpeed")
+        if r_f35_b or r_f35_h:
+            ref35 = r_f35_h or r_f35_b
+            t_f35.append({
+                "defName": dn, "label": lbl, "mode": mode, "pid": pid, "modName": mname, "search": search_txt,
+                "dpsBase": round(fval(r_f35_b, "measured_dps"), 2) if r_f35_b else 0.0,
+                "dpsHyper": round(fval(r_f35_h, "measured_dps"), 2) if r_f35_h else 0.0,
+                "range": round(rng, 1),
+                "hitRate": round(fval(ref35, "hit_rate") * 100, 1),
+                "dmg5s": round(fval(ref35, "dmg_first_5s"), 1),
+                "volley": round(fval(ref35, "first_volley_dmg"), 1),
+                "cost": round(cost, 0),
+            })
+
+        r_arc_b = pick_best(rows, scenario="R4A_KillboxArc", profile="Baseline")
+        r_arc_d = pick_best(rows, scenario="R4A_KillboxArc", profile="HyperSpeedDarkCentipede")
+        r_chk = pick_best(rows, scenario="R4A_KillboxChoke", profile="Baseline")
+        if r_arc_b or r_arc_d or r_chk:
+            kb_list = [x for x in (r_arc_b, r_arc_d, r_chk) if x]
+            ff_max = max(fval(x, "friendly_dmg") for x in kb_list)
+            bldg_max = max(fval(x, "building_dmg") for x in kb_list)
+            t_kb.append({
+                "defName": dn, "label": lbl, "mode": mode, "pid": pid, "modName": mname, "search": search_txt,
+                "arcBaseDps": round(fval(r_arc_b, "measured_dps"), 2) if r_arc_b else None,
+                "arcDarkDps": round(fval(r_arc_d, "measured_dps"), 2) if r_arc_d else None,
+                "chokeDps": round(fval(r_chk, "measured_dps"), 2) if r_chk else None,
+                "ffDmg": round(ff_max, 1),
+                "bldgDmg": round(bldg_max, 1),
+                "range": round(rng, 1),
+            })
+
+    t_base.sort(key=lambda x: -x["dps"])
+    t_dark.sort(key=lambda x: -x["dps"])
+    t_f30.sort(key=lambda x: (-x["dpsHyper"], -x["dpsBase"]))
+    t_f35.sort(key=lambda x: (-x["dpsHyper"], -x["dpsBase"]))
+    t_kb.sort(key=lambda x: -(x["arcDarkDps"] or x["arcBaseDps"] or x["chokeDps"] or 0.0))
+
+    anom_rows = []
+    for a in weapon_anomalies:
+        dn = a.get("defName") or a.get("subject", "")
+        lbl = a.get("label") or wep_labels.get(dn, "")
+        pid = a.get("pid", "unknown")
+        mname = a.get("modName") or mod_names.get(pid, pid)
+        anom_rows.append({
+            "severity": a.get("severity", "MEDIUM"),
+            "category": a.get("category", ""),
+            "defName": dn,
+            "label": lbl,
+            "mode": a.get("mode", ""),
+            "pid": pid,
+            "modName": mname,
+            "evidence": a.get("evidence", ""),
+            "diagnosis": a.get("diagnosis", ""),
+            "suggestion": a.get("suggestion", ""),
+            "search": f"{dn} {lbl} {a.get('mode','')} {a.get('category','')} {mname} {pid}".lower(),
+        })
+
+    return {
+        "baseline_cata": t_base,
+        "dark_centipede": t_dark,
+        "fixed30_leg": t_f30,
+        "fixed35_leg": t_f35,
+        "killbox_r4a": t_kb,
+        "anomalies": anom_rows,
+    }
+
+
 def render_png_bar(path, title, items, color=(59, 130, 246), top_n=25):
     if not HAS_PIL or not items:
         return
     top = items[:top_n]
-    w, row_h = 980, 28
+    w, row_h = 1040, 28
     h = 70 + len(top) * row_h
     img = Image.new("RGB", (w, h), (15, 23, 42))
     draw = ImageDraw.Draw(img)
-    draw.text((20, 18), title, fill=(248, 250, 252))
+    f_t = _load_zh_font(16, bold=True)
+    f_r = _load_zh_font(12, bold=False)
+    draw.text((20, 16), title, fill=(248, 250, 252), font=f_t)
     max_v = max(0.1, max(v for _, v in top))
-    left_pad, right_pad = 320, 95
+    left_pad, right_pad = 380, 95
     for i, (lbl, val) in enumerate(top):
         y = 55 + i * row_h
         bw = int((val / max_v) * (w - left_pad - right_pad))
-        draw.text((16, y + 5), (lbl[:36] + ".." if len(lbl) > 38 else lbl), fill=(203, 213, 225))
+        draw.text((16, y + 5), (lbl[:40] + ".." if len(lbl) > 42 else lbl), fill=(203, 213, 225), font=f_r)
         draw.rectangle([left_pad, y + 4, left_pad + max(2, bw), y + 19], fill=color)
-        draw.text((left_pad + bw + 8, y + 5), f"{val:.1f}", fill=(241, 245, 249))
+        draw.text((left_pad + bw + 8, y + 5), f"{val:.1f}", fill=(241, 245, 249), font=f_r)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img.save(path)
 
@@ -1330,11 +2015,25 @@ def generate_report(outbox_dirs, report_out_dir=None):
 
     static_data, mech_turret_data, manifest, fidelity, range_rows, arena_matches, arena_pks = load_merged_outboxes(outbox_dirs)
     static_map = {w["defName"]: w for w in static_data.get("weapons", [])}
+    fac_labels_zh, pk_labels_zh, wep_labels_zh, _, mod_names_zh = build_zh_label_maps(manifest, static_data, range_rows)
 
     bt_bundle = compute_bt_and_extensions(arena_matches, arena_pks, manifest, range_rows, static_map)
+    for fr in bt_bundle["factionRecords"]:
+        fr["label"] = pick_better_label(fr.get("label", ""), fac_labels_zh.get(fr["faction"], ""), fr["faction"])
+    for ev in bt_bundle["evpRows"]:
+        ev["label"] = pick_better_label(ev.get("label", ""), fac_labels_zh.get(ev["faction"], ""), ev["faction"])
+    for pk in bt_bundle["pkSummary"]:
+        pk["factionLabel"] = fac_labels_zh.get(pk["faction"], "")
+        pk["pawnKindLabel"] = pk_labels_zh.get(pk["pawnKind"], "")
+
+    fac_to_mod = {fr["faction"]: fr["pid"] for fr in bt_bundle["factionRecords"]}
     mod_scores = compute_mod_empire_scores_bt(manifest, bt_bundle, static_map, range_rows)
     mismatch_audit = audit_design_mismatches(static_map)
-    anomalies = reverse_solve_anomalies(static_map, range_rows, bt_bundle["pkSummary"], fidelity)
+    anomalies = reverse_solve_anomalies(
+        static_map, range_rows, bt_bundle["pkSummary"], fidelity,
+        fac_to_mod=fac_to_mod, fac_labels=fac_labels_zh, pk_labels=pk_labels_zh,
+        wep_labels=wep_labels_zh, mod_names=mod_names_zh,
+    )
 
     export_decoupled_jsons(report_dir, outbox_dirs, fidelity, bt_bundle, mod_scores, static_data, mech_turret_data, range_rows, arena_matches)
 
@@ -1349,28 +2048,35 @@ def generate_report(outbox_dirs, report_out_dir=None):
             "mismatchAudit": mismatch_audit,
         }, f, ensure_ascii=False, indent=2)
 
+    def fmt_wep_chart_lbl(dn, mode="", suffix=""):
+        base = def_with_label_text(dn, wep_labels_zh.get(dn, ""))
+        m_tag = f"[{mode}]" if mode and mode != "Normal" else ""
+        return f"{base}{m_tag}{suffix}"
+
     base_board, dark_board, fixed30_board, scatter_pts = [], [], [], []
     for r in range_rows:
-        lbl = f"{r['weapon_def']}[{r['mode']}]"
+        dn = r["weapon_def"]
+        mode = r["mode"]
+        lbl = fmt_wep_chart_lbl(dn, mode)
         dps = fval(r, "measured_dps")
         if r["scenario"] == "R1_Standard" and r["profile"] == "Baseline" and r["target_armor"] == "Cataphract" and ival(r, "skill", 10) == 10 and ival(r, "target_cover", 0) == 0:
             base_board.append((lbl, dps))
-            st = static_map.get(r["weapon_def"])
-            if st and r["mode"] == "Normal" and not st.get("isMelee"):
+            st = static_map.get(dn)
+            if st and mode == "Normal" and not st.get("isMelee"):
                 th = float(st.get("p1_realCata", 0.0))
                 is_anom = (dps / max(0.1, th) > 1.35) or (dps / max(0.1, th) < 0.65)
-                scatter_pts.append((r["weapon_def"], th, dps, is_anom))
+                scatter_pts.append((def_with_label_text(dn, wep_labels_zh.get(dn, "")), th, dps, is_anom))
         elif r["scenario"] == "R1_Standard" and r["profile"] == "HyperSpeedDarkCentipede":
             dark_board.append((lbl, dps))
         elif r["scenario"] == "R1_Fixed30" and r["profile"] == "Baseline":
-            fixed30_board.append((f"{lbl}({r['quality']})", dps))
+            fixed30_board.append((fmt_wep_chart_lbl(dn, mode, f"({r['quality']})"), dps))
 
     if not base_board and static_map:
-        base_board = [(w["defName"], w["p1_realCata"]) for w in static_map.values()]
+        base_board = [(fmt_wep_chart_lbl(w["defName"]), w["p1_realCata"]) for w in static_map.values()]
     if not dark_board and static_map:
-        dark_board = [(w["defName"], w["p4_darkCentSingle"]) for w in static_map.values()]
+        dark_board = [(fmt_wep_chart_lbl(w["defName"]), w["p4_darkCentSingle"]) for w in static_map.values()]
     if not fixed30_board and static_map:
-        fixed30_board = [(w["defName"], (w.get("legendary") or {}).get("fixed30_s20", 0.0)) for w in static_map.values() if not w.get("isMelee")]
+        fixed30_board = [(fmt_wep_chart_lbl(w["defName"]), (w.get("legendary") or {}).get("fixed30_s20", 0.0)) for w in static_map.values() if not w.get("isMelee")]
 
     base_board.sort(key=lambda x: -x[1])
     dark_board.sort(key=lambda x: -x[1])
@@ -1384,7 +2090,7 @@ def generate_report(outbox_dirs, report_out_dir=None):
     default_tier = 1500
     for pt, key in tier_defs:
         t_items = sorted(
-            [(fr["faction"], fr[key]) for fr in prim_facs if fr.get(key) is not None],
+            [(def_with_label_text(fr["faction"], fr.get("label", "")), fr[key]) for fr in prim_facs if fr.get(key) is not None],
             key=lambda x: -x[1],
         )
         if t_items:
@@ -1402,55 +2108,84 @@ def generate_report(outbox_dirs, report_out_dir=None):
         key=lambda fr: (fr.get(default_key) is None, -(fr.get(default_key) or 0.0)),
     )
 
-    mod_chart_items = [(f"{m['modName'][:24]}", m["empireComposite"]) for m in mod_scores]
+    mod_chart_items = [(f"{m['modName'][:32]}", m["empireComposite"]) for m in mod_scores]
 
+    render_killbox_diagrams(charts_dir)
     render_png_bar(os.path.join(charts_dir, "baseline_cataphract_dps.png"), "Baseline vs Cataphract DPS (Aim=1.0, Day)", base_board, (56, 189, 248))
     render_png_bar(os.path.join(charts_dir, "hyperspeed_dark_centipede_dps.png"), "HyperSpeed (-99%) + Darkness vs Centipede DPS", dark_board, (249, 115, 22))
     render_png_bar(os.path.join(charts_dir, "legendary_fixed30_dps.png"), "Fixed 30-Tile Engagement Line DPS (Skill 20)", fixed30_board, (34, 197, 94))
     default_bt_png = sorted(
-        [(fr["faction"], fr[default_key]) for fr in prim_facs if fr.get(default_key) is not None],
+        [(def_with_label_text(fr["faction"], fr.get("label", "")), fr[default_key]) for fr in prim_facs if fr.get(default_key) is not None],
         key=lambda x: -x[1],
     )
     render_png_bar(os.path.join(charts_dir, "arena_bt_elo.png"), f"{default_tier}pt Regularized Bradley-Terry Elo (Empire = 1000)", default_bt_png, (168, 85, 247), top_n=max(25, len(default_bt_png)))
     render_png_bar(os.path.join(charts_dir, "mod_empire_index.png"), "Mod Composite Strength Index (Empire = 100)", mod_chart_items, (234, 179, 8), top_n=45)
 
     prim_rows_html = "".join(
-        f"<tr data-elo1500='{'' if fr['elo1500'] is None else fr['elo1500']}' "
+        f"<tr data-pid='{html_lib.escape(fr['pid'], quote=True)}' "
+        f"data-search='{html_lib.escape((fr['faction'] + ' ' + fr.get('label', '') + ' ' + fr['modName'] + ' ' + fr['pid']).lower(), quote=True)}' "
+        f"data-elo1500='{'' if fr['elo1500'] is None else fr['elo1500']}' "
         f"data-elo5500='{'' if fr['elo5500'] is None else fr['elo5500']}' "
         f"data-elo10000='{'' if fr['elo10000'] is None else fr['elo10000']}'>"
-        f"<td class='rank-col'>{i}</td><td><code>{html_lib.escape(fr['faction'])}</code></td><td>{html_lib.escape(fr['modName'])}</td>"
+        f"<td class='rank-col'>{i}</td><td>{def_with_label_html(fr['faction'], fr.get('label', ''))}</td><td>{html_lib.escape(fr['modName'])}</td>"
         f"<td>{fmt_elo_cell(fr['elo1500'], fr['ci1500'])}</td>"
         f"<td>{fmt_elo_cell(fr['elo5500'], fr['ci5500'])}</td>"
         f"<td>{fmt_elo_cell(fr['elo10000'], fr['ci10000'])}</td>"
-        f"<td>{fr['quadrant']}</td><td>{fr['varianceTag']}</td></tr>"
+        f"<td>{html_lib.escape(fr['quadrant'])}</td><td>{html_lib.escape(fr['varianceTag'])}</td></tr>"
         for i, fr in enumerate(prim_sorted, 1)
     )
     evp_rows_html = "".join(
-        f"<tr><td>{i}</td><td><code>{html_lib.escape(e['faction'])}</code></td><td>{e['matches']}</td><td>{e['breachRate']*100:.1f}%</td><td>{e['avgDefLoss']*100:.1f}%</td><td>{e['avgBldgDmg']:.0f}</td><td>{e['avgInstakills']:.2f}</td><td><b>{e['evpEmpireIndex']:.1f}</b></td></tr>"
-        for i, e in enumerate(bt_bundle["evpRows"][:40], 1)
+        f"<tr data-pid='{html_lib.escape(e['pid'], quote=True)}' "
+        f"data-search='{html_lib.escape((e['faction'] + ' ' + e.get('label', '') + ' ' + e['modName'] + ' ' + e['pid']).lower(), quote=True)}'>"
+        f"<td>{i}</td><td>{def_with_label_html(e['faction'], e.get('label', ''))}</td><td>{html_lib.escape(e['modName'])}</td>"
+        f"<td>{e['matches']}</td><td>{e['breachRate']*100:.1f}%</td><td>{e['avgDefLoss']*100:.1f}%</td>"
+        f"<td>{e['avgBldgDmg']:.0f}</td><td>{e['avgInstakills']:.2f}</td><td><b>{e['evpEmpireIndex']:.1f}</b></td></tr>"
+        for i, e in enumerate(bt_bundle["evpRows"][:60], 1)
     )
 
     faction_anomalies = [a for a in anomalies if a.get("category") in ("CombatPowerMispricing", "FastStepperFidelity")]
     weapon_anomalies = [a for a in anomalies if a.get("category") not in ("CombatPowerMispricing", "FastStepperFidelity")]
 
-    def render_anomaly_rows(items):
+    def render_faction_anom_rows(items):
         if not items:
-            return "<tr><td colspan='6'>未检出显著异常。</td></tr>"
+            return "<tr class='empty-row'><td colspan='7'>未检出显著异常。</td></tr>"
         return "".join(
-            f"<tr><td><span class='badge-{html_lib.escape(a['severity'])}'>{html_lib.escape(a['severity'])}</span></td>"
+            f"<tr data-pid='{html_lib.escape(a.get('pid','unknown'), quote=True)}' "
+            f"data-search='{html_lib.escape((a.get('defName','') + ' ' + a.get('label','') + ' ' + a.get('modName','') + ' ' + a.get('pid','') + ' ' + a.get('category','')).lower(), quote=True)}'>"
+            f"<td><span class='badge-{html_lib.escape(a['severity'])}'>{html_lib.escape(a['severity'])}</span></td>"
             f"<td>{html_lib.escape(a['category'])}</td>"
-            f"<td><code>{html_lib.escape(a['subject'])}</code></td>"
+            f"<td>{def_with_label_html(a.get('defName') or a['subject'], a.get('label', ''))}</td>"
+            f"<td>{html_lib.escape(a.get('modName',''))}</td>"
             f"<td>{html_lib.escape(a['evidence'])}</td>"
             f"<td>{html_lib.escape(a['diagnosis'])}</td>"
             f"<td>{html_lib.escape(a['suggestion'])}</td></tr>"
-            for a in items[:120]
+            for a in items[:200]
         )
 
-    faction_anom_rows_html = render_anomaly_rows(faction_anomalies)
-    weapon_anom_rows_html = render_anomaly_rows(weapon_anomalies)
+    faction_anom_rows_html = render_faction_anom_rows(faction_anomalies)
+    weapon_tabs_payload = build_weapon_tabs_payload(range_rows, static_map, wep_labels_zh, mod_names_zh, weapon_anomalies)
+    weapon_tabs_json = json.dumps(weapon_tabs_payload, ensure_ascii=False).replace("</", "<\\/")
+
+    mod_options_map = {}
+    for fr in prim_facs:
+        mod_options_map[fr["pid"]] = fr["modName"]
+    for ev in bt_bundle["evpRows"]:
+        mod_options_map.setdefault(ev["pid"], ev["modName"])
+    for key in ("baseline_cata", "dark_centipede", "fixed30_leg", "fixed35_leg", "killbox_r4a", "anomalies"):
+        for row in weapon_tabs_payload.get(key, []):
+            pid = row.get("pid") or "unknown"
+            mod_options_map.setdefault(pid, row.get("modName") or pid)
+    sorted_mods = sorted(
+        mod_options_map.items(),
+        key=lambda kv: (0 if kv[0].startswith("ludeon.rimworld") else 1, (kv[1] or kv[0]).lower())
+    )
+    mod_options_html = "".join(
+        f"<option value='{html_lib.escape(pid, quote=True)}'>{html_lib.escape(mname)} ({html_lib.escape(pid)})</option>"
+        for pid, mname in sorted_mods if pid
+    )
 
     elo_tabs_html = "".join(
-        f"<button class='tab-btn{' active' if pt == default_tier else ''}' onclick=\"switchEloChart({pt}, this)\">{pt}pt 独立 Elo</button>"
+        f"<button type='button' class='tab-btn{' active' if pt == default_tier else ''}' onclick=\"switchEloChart({pt}, this)\">{pt}pt 独立 Elo</button>"
         for pt, _ in tier_defs
     )
     elo_panels_html = "".join(
@@ -1478,6 +2213,7 @@ def generate_report(outbox_dirs, report_out_dir=None):
   --bg-surface: #1e293b;
   --bg-surface-hover: #334155;
   --bg-header: rgba(15, 23, 42, 0.92);
+  --bg-input: #0b1220;
   --border: #1e293b;
   --border-strong: #334155;
   --border-chip: #475569;
@@ -1501,6 +2237,8 @@ def generate_report(outbox_dirs, report_out_dir=None):
   --tooltip-border: #475569;
   --tooltip-text: #f8fafc;
   --tooltip-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  --switch-track: #1e293b;
+  --switch-knob: #f8fafc;
   --svg-bg: #0f172a;
   --svg-title: #f8fafc;
   --svg-label: #cbd5e1;
@@ -1519,6 +2257,7 @@ def generate_report(outbox_dirs, report_out_dir=None):
   --bg-surface: #e2e8f0;
   --bg-surface-hover: #cbd5e1;
   --bg-header: rgba(255, 255, 255, 0.92);
+  --bg-input: #ffffff;
   --border: #e2e8f0;
   --border-strong: #cbd5e1;
   --border-chip: #94a3b8;
@@ -1542,6 +2281,8 @@ def generate_report(outbox_dirs, report_out_dir=None):
   --tooltip-border: #cbd5e1;
   --tooltip-text: #0f172a;
   --tooltip-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+  --switch-track: #cbd5e1;
+  --switch-knob: #ffffff;
   --svg-bg: #f8fafc;
   --svg-title: #0f172a;
   --svg-label: #334155;
@@ -1554,32 +2295,48 @@ def generate_report(outbox_dirs, report_out_dir=None):
   --svg-anom-label: #dc2626;
   --svg-out-stroke: #78350f;
 }}
-body{{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg-page);color:var(--text-body);margin:0;padding:18px 24px 32px;line-height:1.5;transition:background .2s ease,color .2s ease;}}
-h1,h2{{color:var(--text-primary);margin-top:20px;}}
-code{{background:var(--code-bg);color:var(--code-text);padding:1px 5px;border-radius:4px;font-size:0.92em;}}
-.top-nav{{position:sticky;top:10px;z-index:200;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;background:var(--bg-header);backdrop-filter:blur(10px);border:1px solid var(--border-strong);border-radius:12px;padding:10px 14px;margin-bottom:18px;box-shadow:0 4px 16px rgba(0,0,0,0.12);}}
+body{{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif;background:var(--bg-page);color:var(--text-body);margin:0;padding:18px 24px 36px;line-height:1.5;transition:background .2s ease,color .2s ease;}}
+h1,h2,h3{{color:var(--text-primary);margin-top:20px;}}
+code{{background:var(--code-bg);color:var(--code-text);padding:1px 5px;border-radius:4px;font-size:0.90em;}}
+.def-label{{color:var(--text-secondary);font-size:0.93em;margin-left:4px;}}
+.top-nav{{position:sticky;top:10px;z-index:200;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;background:var(--bg-header);backdrop-filter:blur(10px);border:1px solid var(--border-strong);border-radius:12px;padding:10px 14px;margin-bottom:14px;box-shadow:0 4px 16px rgba(0,0,0,0.12);}}
 .view-switcher{{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}}
 .view-btn{{display:inline-flex;align-items:center;gap:6px;background:var(--bg-surface);color:var(--text-secondary);border:1px solid var(--border-strong);border-radius:8px;padding:7px 14px;font-size:13.5px;font-weight:600;cursor:pointer;transition:all .15s ease;}}
 .view-btn:hover{{background:var(--bg-surface-hover);color:var(--text-primary);}}
 .view-btn.active{{background:var(--accent);border-color:var(--accent-border);color:#fff;}}
 .view-count{{background:rgba(15,23,42,0.22);padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:600;}}
 [data-theme="light"] .view-btn:not(.active) .view-count{{background:rgba(15,23,42,0.08);}}
-.theme-btn{{display:inline-flex;align-items:center;gap:6px;background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:8px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s ease;}}
-.theme-btn:hover{{background:var(--bg-surface-hover);}}
+.theme-switch-wrap{{display:inline-flex;align-items:center;gap:8px;}}
+.theme-switch-text{{font-size:12.5px;color:var(--text-secondary);font-weight:600;user-select:none;}}
+.theme-switch{{position:relative;display:inline-block;width:60px;height:30px;cursor:pointer;}}
+.theme-switch input{{opacity:0;width:0;height:0;position:absolute;}}
+.switch-track{{position:absolute;inset:0;background:var(--switch-track);border:1px solid var(--border-strong);border-radius:999px;display:flex;align-items:center;justify-content:space-between;padding:0 7px;transition:background .22s ease,border-color .22s ease;box-sizing:border-box;}}
+.switch-icon{{font-size:13px;line-height:1;user-select:none;z-index:1;}}
+.switch-knob{{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--switch-knob);box-shadow:0 2px 5px rgba(0,0,0,0.28);transition:transform .22s cubic-bezier(.4,0,.2,1);z-index:2;}}
+.theme-switch input:checked + .switch-track{{background:#fef08a;border-color:#eab308;}}
+.theme-switch input:checked + .switch-track .switch-knob{{transform:translateX(30px);background:#ffffff;}}
+.filter-bar{{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-bottom:16px;}}
+.filter-label{{font-size:12.5px;color:var(--text-muted);font-weight:600;}}
+.filter-select,.filter-input{{background:var(--bg-input);color:var(--text-body);border:1px solid var(--border-strong);border-radius:7px;padding:6px 10px;font-size:13px;outline:none;}}
+.filter-select{{min-width:240px;max-width:380px;}}
+.filter-input{{min-width:220px;flex:1;max-width:340px;}}
+.filter-select:focus,.filter-input:focus{{border-color:var(--accent-border);}}
+.filter-summary{{margin-left:auto;font-size:12.5px;color:var(--text-muted);}}
 .subtitle{{color:var(--text-secondary);margin-top:-6px;}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:18px;margin:18px 0;}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:18px;margin:18px 0;}}
 .card{{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:16px;overflow-x:auto;}}
-.badge-HIGH,.badge-CRITICAL{{background:var(--badge-high-bg);color:var(--badge-high-text);padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;}}
-.badge-MEDIUM{{background:var(--badge-med-bg);color:var(--badge-med-text);padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;}}
-table{{width:100%;border-collapse:collapse;font-size:13px;}} th,td{{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;}}
+.badge-HIGH,.badge-CRITICAL{{background:var(--badge-high-bg);color:var(--badge-high-text);padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;}}
+.badge-MEDIUM{{background:var(--badge-med-bg);color:var(--badge-med-text);padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;}}
+table{{width:100%;border-collapse:collapse;font-size:13px;}} th,td{{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top;}}
 tbody tr:hover{{background:var(--row-hover);}}
-th{{color:var(--text-muted);}} .empty{{color:var(--text-empty);padding:24px;text-align:center;}}
+th{{color:var(--text-muted);white-space:nowrap;}} .empty{{color:var(--text-empty);padding:24px;text-align:center;}}
 .ci{{color:var(--text-muted);font-size:11.5px;}}
 .tab-bar,.sort-bar{{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center;}}
 .sort-label{{color:var(--text-muted);font-size:12.5px;}}
-.tab-btn,.sort-btn{{background:var(--bg-surface);color:var(--text-secondary);border:1px solid var(--border-strong);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;}}
+.tab-btn,.sort-btn{{background:var(--bg-surface);color:var(--text-secondary);border:1px solid var(--border-strong);border-radius:6px;padding:5px 11px;font-size:12.5px;cursor:pointer;transition:all .15s ease;}}
 .tab-btn:hover,.sort-btn:hover{{background:var(--bg-surface-hover);color:var(--text-primary);}}
 .tab-btn.active,.sort-btn.active{{background:var(--accent);border-color:var(--accent-border);color:#fff;font-weight:600;}}
+.tab-count{{opacity:0.85;font-size:11px;margin-left:3px;}}
 th.sortable{{cursor:pointer;user-select:none;}} th.sortable:hover{{color:var(--text-primary);}}
 th.sortable.active-sort{{color:var(--accent-text);}}
 .outlier-strip{{margin-top:10px;padding:8px 10px;background:var(--bg-surface);border-radius:8px;font-size:11.5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;}}
@@ -1597,20 +2354,43 @@ th.sortable.active-sort{{color:var(--accent-text);}}
 .svg-band{{stroke:var(--svg-band);}}
 .svg-anom-label{{fill:var(--svg-anom-label);}}
 .sc-out{{stroke:var(--svg-out-stroke);}}
+.kb-gallery{{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;margin-top:14px;}}
+.kb-fig{{background:var(--bg-surface);border:1px solid var(--border-strong);border-radius:10px;padding:10px;text-align:center;margin:0;}}
+.kb-fig img{{width:100%;height:auto;border-radius:6px;cursor:zoom-in;display:block;}}
+.kb-fig figcaption{{margin-top:8px;font-size:12.5px;color:var(--text-secondary);}}
+.more-bar{{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12.5px;color:var(--text-muted);}}
 </style></head><body>
 <div id="sc-tooltip"></div>
 <header class="top-nav">
   <div class="view-switcher" role="tablist" aria-label="评测板块切换">
     <button type="button" class="view-btn active" data-view="factions" onclick="switchMainView('factions', true)">⚔️ 派系评测 <span class="view-count">{len(prim_facs)}</span></button>
-    <button type="button" class="view-btn" data-view="weapons" onclick="switchMainView('weapons', true)">🔫 武器评测 <span class="view-count">{len(base_board)}</span></button>
-    <button type="button" class="view-btn" data-view="all" onclick="switchMainView('all', true)">📊 全部总览</button>
+    <button type="button" class="view-btn" data-view="weapons" onclick="switchMainView('weapons', true)">🔫 武器评测 <span class="view-count">{len(weapon_tabs_payload['baseline_cata'])}</span></button>
   </div>
-  <div>
-    <button type="button" id="theme-toggle" class="theme-btn" onclick="toggleTheme()">☀️ 亮色模式</button>
+  <div class="theme-switch-wrap">
+    <span class="theme-switch-text" id="theme-status-label">暗色模式</span>
+    <label class="theme-switch" title="切换亮色 / 暗色模式">
+      <input type="checkbox" id="theme-toggle" aria-label="切换亮色或暗色模式" onchange="toggleTheme(this.checked)"/>
+      <span class="switch-track">
+        <span class="switch-icon">🌙</span>
+        <span class="switch-icon">☀️</span>
+        <span class="switch-knob"></span>
+      </span>
+    </label>
   </div>
 </header>
 <h1>RimBench 86-Mod 三档独立 Bradley-Terry Elo 与武器评测看板 (Empire = 1000)</h1>
 <p class="subtitle">合并目录数：<code>{len(outbox_dirs)}</code> ｜ 加速保真：<b>{html_lib.escape(str((fidelity or {}).get('Summary', '未运行')))}</b> ｜ 独立 JSON：<code>data/*.json</code></p>
+
+<div class="filter-bar">
+  <span class="filter-label">模组筛选：</span>
+  <select id="mod-filter" class="filter-select" onchange="applyFilters()">
+    <option value="">全部模组 ({len(sorted_mods)} 个)</option>
+    {mod_options_html}
+  </select>
+  <input id="search-filter" class="filter-input" type="search" placeholder="搜索 defName / 中文名 / 模组名..." oninput="applyFilters()"/>
+  <button type="button" class="tab-btn" onclick="resetFilters()">重置筛选</button>
+  <span id="filter-summary" class="filter-summary"></span>
+</div>
 
 <section id="view-factions" class="view-section">
   <div class="grid">
@@ -1624,13 +2404,13 @@ th.sortable.active-sort{{color:var(--accent-text);}}
   <div class="card">
     <div class="sort-bar">
       <span class="sort-label">独立 Elo 排序：</span>
-      <button class="sort-btn" data-tier="1500" onclick="sortFactionTable('1500', true)">1500pt Elo <span class="s-ind">⇅</span></button>
-      <button class="sort-btn" data-tier="5500" onclick="sortFactionTable('5500', true)">5500pt Elo <span class="s-ind">⇅</span></button>
-      <button class="sort-btn" data-tier="10000" onclick="sortFactionTable('10000', true)">10000pt Elo <span class="s-ind">⇅</span></button>
+      <button type="button" class="sort-btn" data-tier="1500" onclick="sortFactionTable('1500', true)">1500pt Elo <span class="s-ind">⇅</span></button>
+      <button type="button" class="sort-btn" data-tier="5500" onclick="sortFactionTable('5500', true)">5500pt Elo <span class="s-ind">⇅</span></button>
+      <button type="button" class="sort-btn" data-tier="10000" onclick="sortFactionTable('10000', true)">10000pt Elo <span class="s-ind">⇅</span></button>
     </div>
     <table id="prim-elo-table">
       <thead><tr>
-        <th>#</th><th>派系</th><th>模组</th>
+        <th>#</th><th>派系 (defName + 译名)</th><th>所属模组</th>
         <th class="sortable" data-tier="1500" onclick="sortFactionTable('1500', true)">1500pt (±CI) <span class="h-ind">⇅</span></th>
         <th class="sortable" data-tier="5500" onclick="sortFactionTable('5500', true)">5500pt (±CI) <span class="h-ind">⇅</span></th>
         <th class="sortable" data-tier="10000" onclick="sortFactionTable('10000', true)">10000pt (±CI) <span class="h-ind">⇅</span></th>
@@ -1639,10 +2419,25 @@ th.sortable.active-sort{{color:var(--accent-text);}}
       <tbody>{prim_rows_html}</tbody>
     </table>
   </div>
-  <h2>独立 R4-B KillboxEvP 攻防破阵榜 (Top 40)</h2>
-  <div class="card"><table><thead><tr><th>#</th><th>袭击派系</th><th>局数</th><th>破阵率</th><th>守军损失率</th><th>建筑损毁</th><th>场均即死</th><th>EvP 帝国指数</th></tr></thead><tbody>{evp_rows_html}</tbody></table></div>
+  <h2>独立 R4-B KillboxEvP 攻防破阵榜 (Top {min(60, len(bt_bundle['evpRows']))})</h2>
+  <div class="card">
+    <table id="evp-table">
+      <thead><tr><th>#</th><th>袭击派系 (defName + 译名)</th><th>所属模组</th><th>局数</th><th>破阵率</th><th>守军损失率</th><th>建筑损毁</th><th>场均即死</th><th>EvP 帝国指数</th></tr></thead>
+      <tbody>{evp_rows_html}</tbody>
+    </table>
+    <div class="kb-gallery">
+      <figure class="kb-fig">
+        <a href="charts/killbox_arc_evp.png" target="_blank"><img src="charts/killbox_arc_evp.png" alt="R4-A 弧形枪线与 R4-B KillboxEvP 实机标准阵地示意图"/></a>
+        <figcaption>R4-A 弧形枪线 &amp; R4-B KillboxEvP 标准阵地（24 格射距 · 1 格漏斗入口 + 2 门机枪塔 + 无限电池供电）</figcaption>
+      </figure>
+      <figure class="kb-fig">
+        <a href="charts/killbox_choke.png" target="_blank"><img src="charts/killbox_choke.png" alt="R4-A 近战堵门盒 KillboxChoke 示意图"/></a>
+        <figcaption>R4-A 近战堵门盒 KillboxChoke（14 格纵深 · 3v1 近战堵门 + 后排 4 射手 3 格零友伤区）</figcaption>
+      </figure>
+    </div>
+  </div>
   <h2>派系与系统反向异常解算清单 ({len(faction_anomalies)} 项)</h2>
-  <div class="card"><table><thead><tr><th>级别</th><th>类型</th><th>对象</th><th>实测证据</th><th>反向归因</th><th>建议</th></tr></thead><tbody>{faction_anom_rows_html}</tbody></table></div>
+  <div class="card"><table id="faction-anom-table"><thead><tr><th>级别</th><th>类型</th><th>对象 (defName + 译名)</th><th>模组</th><th>实测证据</th><th>反向归因</th><th>建议</th></tr></thead><tbody>{faction_anom_rows_html}</tbody></table></div>
 </section>
 
 <section id="view-weapons" class="view-section" style="display:none">
@@ -1654,43 +2449,392 @@ th.sortable.active-sort{{color:var(--accent-text);}}
     <div class="card">{svg_bar_chart("30格固定阵地线实测 DPS 榜", fixed30_board, "DPS", "#22c55e")}</div>
     <div class="card">{svg_scatter_residual(scatter_pts)}</div>
   </div>
-  <h2>武器反向异常解算清单 ({len(weapon_anomalies)} 项)</h2>
-  <div class="card"><table><thead><tr><th>级别</th><th>类型</th><th>对象</th><th>实测证据</th><th>反向归因</th><th>建议</th></tr></thead><tbody>{weapon_anom_rows_html}</tbody></table></div>
+  <h2>武器多模式评测总榜 &amp; 异常清单</h2>
+  <div class="card" id="weapon-master-card">
+    <div class="tab-bar" id="weapon-mode-tabs">
+      <button type="button" class="tab-btn active" data-wtab="baseline_cata" onclick="switchWeaponTab('baseline_cata')">白板 · 骑士装甲 <span class="tab-count" id="wcnt-baseline_cata"></span></button>
+      <button type="button" class="tab-btn" data-wtab="dark_centipede" onclick="switchWeaponTab('dark_centipede')">极速夜战 · 机械蜈蚣 <span class="tab-count" id="wcnt-dark_centipede"></span></button>
+      <button type="button" class="tab-btn" data-wtab="fixed30_leg" onclick="switchWeaponTab('fixed30_leg')">30格固定线 (传奇20射) <span class="tab-count" id="wcnt-fixed30_leg"></span></button>
+      <button type="button" class="tab-btn" data-wtab="fixed35_leg" onclick="switchWeaponTab('fixed35_leg')">35格固定线 (传奇20射) <span class="tab-count" id="wcnt-fixed35_leg"></span></button>
+      <button type="button" class="tab-btn" data-wtab="killbox_r4a" onclick="switchWeaponTab('killbox_r4a')">Killbox 守军防线 (R4A) <span class="tab-count" id="wcnt-killbox_r4a"></span></button>
+      <button type="button" class="tab-btn" data-wtab="anomalies" onclick="switchWeaponTab('anomalies')">⚠️ 异常清单 <span class="tab-count" id="wcnt-anomalies"></span></button>
+    </div>
+    <div id="weapon-tab-desc" class="sort-label" style="margin-bottom:8px;"></div>
+    <div style="overflow-x:auto;">
+      <table id="weapon-master-table">
+        <thead id="weapon-master-thead"></thead>
+        <tbody id="weapon-master-tbody"></tbody>
+      </table>
+    </div>
+    <div id="weapon-more-bar" class="more-bar"></div>
+    <div id="weapon-kb-preview" class="kb-gallery" style="display:none;">
+      <figure class="kb-fig">
+        <a href="charts/killbox_arc_evp.png" target="_blank"><img src="charts/killbox_arc_evp.png" alt="R4A_KillboxArc 弧形枪线示意图"/></a>
+        <figcaption>R4A_KillboxArc：24 格射距标准沙袋枪线（5 名海军甲射手迎战 15 防弹甲/海甲或 6 机械蜈蚣）</figcaption>
+      </figure>
+      <figure class="kb-fig">
+        <a href="charts/killbox_choke.png" target="_blank"><img src="charts/killbox_choke.png" alt="R4A_KillboxChoke 堵门盒示意图"/></a>
+        <figcaption>R4A_KillboxChoke：14 格近战 3v1 堵门盒（3 名肉盾 + 4 名后排射手，严格检查友伤与自毁）</figcaption>
+      </figure>
+    </div>
+  </div>
 </section>
 
 <script>
+const WEAPON_TABS_DATA = {weapon_tabs_json};
+let currentView = 'factions';
 let currentSortTier = '{default_tier}';
 let currentSortDir = 'desc';
+let currentWTab = 'baseline_cata';
+let currentWSortKey = 'dps';
+let currentWSortDir = 'desc';
+let showAllWeaponRows = false;
+
+const WTAB_META = {{
+  baseline_cata: {{
+    desc: '工况：Baseline (Aim=1.0, 白天, 普通品质, 10级射术, 目标全身骑士甲, 无掩体)。支持点击表头数值列排序。',
+    defaultSort: 'dps',
+    cols: [
+      {{ key: 'rank', label: '#' }},
+      {{ key: 'weapon', label: '武器 (defName + 中文名)' }},
+      {{ key: 'modName', label: '模组' }},
+      {{ key: 'dps', label: '实测 DPS', num: true }},
+      {{ key: 'theo', label: '静态理论', num: true }},
+      {{ key: 'eta', label: '兑现率 η', num: true }},
+      {{ key: 'hitRate', label: '命中率%', num: true }},
+      {{ key: 'vitalRate', label: '要害率%', num: true }},
+      {{ key: 'dmg3s', label: '前3s伤', num: true }},
+      {{ key: 'volley', label: '首轮爆发', num: true }},
+      {{ key: 'cyc', label: '周期s', num: true }},
+      {{ key: 'range', label: '射程', num: true }},
+      {{ key: 'cost', label: '造价(银)', num: true }},
+    ]
+  }},
+  dark_centipede: {{
+    desc: '工况：HyperSpeedDarkCentipede (-99% 瞄准 + 暗黑战斗 +0.25 命中偏移 + 机械蜈蚣 2.0x 体型 / 72%锐 / 200%火抗)。',
+    defaultSort: 'dps',
+    cols: [
+      {{ key: 'rank', label: '#' }},
+      {{ key: 'weapon', label: '武器 (defName + 中文名)' }},
+      {{ key: 'modName', label: '模组' }},
+      {{ key: 'dps', label: '单靶实测 DPS', num: true }},
+      {{ key: 'swarmDps', label: '3×3集群流弹 DPS', num: true }},
+      {{ key: 'theoDark', label: '静态夜战理论', num: true }},
+      {{ key: 'ratio', label: '相比白板膨胀', num: true }},
+      {{ key: 'hitRate', label: '命中率%', num: true }},
+      {{ key: 'dmg3s', label: '前3s伤', num: true }},
+      {{ key: 'volley', label: '首轮爆发', num: true }},
+      {{ key: 'cyc', label: '周期s', num: true }},
+      {{ key: 'range', label: '射程', num: true }},
+    ]
+  }},
+  fixed30_leg: {{
+    desc: '工况：R1_Fixed30（30 格固定阵地线，传奇品质 ×1.5，20 级射术，骑士甲）。射程 <30 格无法接敌记 0。',
+    defaultSort: 'dpsHyper',
+    cols: [
+      {{ key: 'rank', label: '#' }},
+      {{ key: 'weapon', label: '武器 (defName + 中文名)' }},
+      {{ key: 'modName', label: '模组' }},
+      {{ key: 'dpsBase', label: '30格常规 DPS', num: true }},
+      {{ key: 'dpsHyper', label: '30格极速(-99%) DPS', num: true }},
+      {{ key: 'range', label: '射程', num: true }},
+      {{ key: 'hitRate', label: '命中率%', num: true }},
+      {{ key: 'dmg5s', label: '前5s伤', num: true }},
+      {{ key: 'volley', label: '首轮爆发', num: true }},
+      {{ key: 'cost', label: '造价(银)', num: true }},
+    ]
+  }},
+  fixed35_leg: {{
+    desc: '工况：R1_Fixed35（35 格反速射/反机械族压制线，传奇品质 ×1.5，20 级射术，骑士甲）。射程 <35 格记 0。',
+    defaultSort: 'dpsHyper',
+    cols: [
+      {{ key: 'rank', label: '#' }},
+      {{ key: 'weapon', label: '武器 (defName + 中文名)' }},
+      {{ key: 'modName', label: '模组' }},
+      {{ key: 'dpsBase', label: '35格常规 DPS', num: true }},
+      {{ key: 'dpsHyper', label: '35格极速(-99%) DPS', num: true }},
+      {{ key: 'range', label: '射程', num: true }},
+      {{ key: 'hitRate', label: '命中率%', num: true }},
+      {{ key: 'dmg5s', label: '前5s伤', num: true }},
+      {{ key: 'volley', label: '首轮爆发', num: true }},
+      {{ key: 'cost', label: '造价(银)', num: true }},
+    ]
+  }},
+  killbox_r4a: {{
+    desc: '工况：R4A_KillboxArc（24格5守军防线）& R4A_KillboxChoke（14格3v1堵门盒），重点核查实机人均 DPS 与友伤/拆墙风险。',
+    defaultSort: 'arcDarkDps',
+    cols: [
+      {{ key: 'rank', label: '#' }},
+      {{ key: 'weapon', label: '武器 (defName + 中文名)' }},
+      {{ key: 'modName', label: '模组' }},
+      {{ key: 'arcBaseDps', label: '弧形枪线(白板) DPS', num: true }},
+      {{ key: 'arcDarkDps', label: '弧形枪线(夜战蜈蚣) DPS', num: true }},
+      {{ key: 'chokeDps', label: '3v1堵门盒 DPS', num: true }},
+      {{ key: 'ffDmg', label: '最高友伤', num: true }},
+      {{ key: 'bldgDmg', label: '最高拆墙', num: true }},
+      {{ key: 'range', label: '射程', num: true }},
+    ]
+  }},
+  anomalies: {{
+    desc: '武器反向异常解算清单：自动识别隐藏高收益机制、实际未生效模式、技能非线性秒杀、后期膨胀及 Killbox 友伤/拆墙风险。',
+    defaultSort: 'severity',
+    cols: [
+      {{ key: 'severity', label: '级别' }},
+      {{ key: 'category', label: '类型' }},
+      {{ key: 'weapon', label: '对象 (defName + 中文名)' }},
+      {{ key: 'modName', label: '模组' }},
+      {{ key: 'evidence', label: '实测证据' }},
+      {{ key: 'diagnosis', label: '反向归因' }},
+      {{ key: 'suggestion', label: '建议' }},
+    ]
+  }}
+}};
+
+function escHtml(s) {{
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}}
+
+function fmtDefLabel(dn, lbl, mode) {{
+  let html = '<code>' + escHtml(dn) + '</code>';
+  if (mode && mode !== 'Normal') html += ' <span class="ci">[' + escHtml(mode) + ']</span>';
+  if (lbl && lbl.toLowerCase() !== String(dn).toLowerCase()) {{
+    html += ' <span class="def-label">' + escHtml(lbl) + '</span>';
+  }}
+  return html;
+}}
+
+function fmtNum(v, suffix) {{
+  if (v === null || v === undefined || v === '') return '<span class="ci">-</span>';
+  const n = Number(v);
+  if (Number.isNaN(n)) return '-';
+  return n.toFixed(Math.abs(n - Math.round(n)) < 1e-6 ? 0 : 2).replace(/\\.00$/, '') + (suffix || '');
+}}
+
+function getFilterState() {{
+  const sel = document.getElementById('mod-filter');
+  const inp = document.getElementById('search-filter');
+  return {{
+    pid: sel ? (sel.value || '').toLowerCase() : '',
+    q: inp ? (inp.value || '').trim().toLowerCase() : ''
+  }};
+}}
+
+function matchesFilter(rowPid, rowSearch, f) {{
+  if (f.pid && (rowPid || '').toLowerCase() !== f.pid) return false;
+  if (f.q && (rowSearch || '').toLowerCase().indexOf(f.q) === -1) return false;
+  return true;
+}}
 
 function switchMainView(view, updateHash) {{
-  const valid = (view === 'weapons' || view === 'all') ? view : 'factions';
+  const valid = (view === 'weapons') ? 'weapons' : 'factions';
+  currentView = valid;
   const secF = document.getElementById('view-factions');
   const secW = document.getElementById('view-weapons');
-  if (secF) secF.style.display = (valid === 'factions' || valid === 'all') ? 'block' : 'none';
-  if (secW) secW.style.display = (valid === 'weapons' || valid === 'all') ? 'block' : 'none';
+  if (secF) secF.style.display = (valid === 'factions') ? 'block' : 'none';
+  if (secW) secW.style.display = (valid === 'weapons') ? 'block' : 'none';
   document.querySelectorAll('.view-btn').forEach(btn => {{
     btn.classList.toggle('active', btn.getAttribute('data-view') === valid);
   }});
   if (updateHash && window.history && window.history.replaceState) {{
     try {{ window.history.replaceState(null, '', '#' + valid); }} catch (e) {{}}
   }}
+  updateFilterSummary();
 }}
 
 function applyTheme(theme, persist) {{
   const t = (theme === 'light') ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', t);
-  const btn = document.getElementById('theme-toggle');
-  if (btn) {{
-    btn.textContent = (t === 'dark') ? '☀️ 亮色模式' : '🌙 暗色模式';
-  }}
+  const cb = document.getElementById('theme-toggle');
+  if (cb) cb.checked = (t === 'light');
+  const lbl = document.getElementById('theme-status-label');
+  if (lbl) lbl.textContent = (t === 'light') ? '亮色模式' : '暗色模式';
   if (persist) {{
     try {{ localStorage.setItem('rimbench-theme', t); }} catch (e) {{}}
   }}
 }}
 
-function toggleTheme() {{
-  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-  applyTheme(cur === 'dark' ? 'light' : 'dark', true);
+function toggleTheme(isLight) {{
+  applyTheme(isLight ? 'light' : 'dark', true);
+}}
+
+function filterDomTable(tableId, f) {{
+  const tbody = document.querySelector('#' + tableId + ' tbody');
+  if (!tbody) return {{ visible: 0, total: 0 }};
+  const oldEmpty = tbody.querySelector('.filter-empty-row');
+  if (oldEmpty) oldEmpty.remove();
+  const rows = Array.from(tbody.querySelectorAll('tr:not(.empty-row)'));
+  let visible = 0;
+  rows.forEach(r => {{
+    const ok = matchesFilter(r.getAttribute('data-pid'), r.getAttribute('data-search'), f);
+    r.style.display = ok ? '' : 'none';
+    if (ok) visible++;
+  }});
+  if (rows.length > 0 && visible === 0) {{
+    const colCnt = (document.querySelector('#' + tableId + ' thead tr')?.children?.length) || 6;
+    const tr = document.createElement('tr');
+    tr.className = 'filter-empty-row';
+    tr.innerHTML = '<td colspan="' + colCnt + '" class="empty">当前模组或关键词下暂无匹配条目。</td>';
+    tbody.appendChild(tr);
+  }}
+  return {{ visible, total: rows.length }};
+}}
+
+function switchWeaponTab(tabKey) {{
+  if (!WTAB_META[tabKey]) return;
+  currentWTab = tabKey;
+  currentWSortKey = WTAB_META[tabKey].defaultSort;
+  currentWSortDir = 'desc';
+  showAllWeaponRows = false;
+  document.querySelectorAll('#weapon-mode-tabs .tab-btn').forEach(b => {{
+    b.classList.toggle('active', b.getAttribute('data-wtab') === tabKey);
+  }});
+  renderWeaponMasterTable();
+  updateFilterSummary();
+}}
+
+function sortWeaponTab(colKey) {{
+  if (currentWSortKey === colKey) {{
+    currentWSortDir = (currentWSortDir === 'desc') ? 'asc' : 'desc';
+  }} else {{
+    currentWSortKey = colKey;
+    currentWSortDir = 'desc';
+  }}
+  renderWeaponMasterTable();
+}}
+
+function renderWeaponMasterTable() {{
+  const f = getFilterState();
+  const meta = WTAB_META[currentWTab];
+  const descEl = document.getElementById('weapon-tab-desc');
+  if (descEl) descEl.textContent = meta.desc;
+  const kbPrev = document.getElementById('weapon-kb-preview');
+  if (kbPrev) kbPrev.style.display = (currentWTab === 'killbox_r4a') ? 'grid' : 'none';
+
+  Object.keys(WTAB_META).forEach(k => {{
+    const list = WEAPON_TABS_DATA[k] || [];
+    let cnt = 0;
+    for (let i = 0; i < list.length; i++) {{
+      if (matchesFilter(list[i].pid, list[i].search, f)) cnt++;
+    }}
+    const badge = document.getElementById('wcnt-' + k);
+    if (badge) badge.textContent = '(' + cnt + ')';
+  }});
+
+  const thead = document.getElementById('weapon-master-thead');
+  const tbody = document.getElementById('weapon-master-tbody');
+  const moreBar = document.getElementById('weapon-more-bar');
+  if (!thead || !tbody) return;
+
+  const arrow = currentWSortDir === 'desc' ? ' ▼' : ' ▲';
+  thead.innerHTML = '<tr>' + meta.cols.map(c => {{
+    if (c.num) {{
+      const act = (c.key === currentWSortKey);
+      return '<th class="sortable' + (act ? ' active-sort' : '') + '" onclick="sortWeaponTab(\\'' + c.key + '\\')">' + escHtml(c.label) + (act ? arrow : ' ⇅') + '</th>';
+    }}
+    return '<th>' + escHtml(c.label) + '</th>';
+  }}).join('') + '</tr>';
+
+  let rows = (WEAPON_TABS_DATA[currentWTab] || []).filter(r => matchesFilter(r.pid, r.search, f));
+  if (currentWTab !== 'anomalies' && currentWSortKey) {{
+    rows.sort((a, b) => {{
+      const va = a[currentWSortKey];
+      const vb = b[currentWSortKey];
+      const ha = (va !== null && va !== undefined);
+      const hb = (vb !== null && vb !== undefined);
+      if (!ha && !hb) return 0;
+      if (!ha) return 1;
+      if (!hb) return -1;
+      return currentWSortDir === 'desc' ? (vb - va) : (va - vb);
+    }});
+  }}
+
+  const forceAll = showAllWeaponRows || Boolean(f.pid || f.q);
+  const limit = forceAll ? rows.length : Math.min(100, rows.length);
+  if (rows.length === 0) {{
+    tbody.innerHTML = '<tr><td colspan="' + meta.cols.length + '" class="empty">当前模组或关键词下暂无武器数据。</td></tr>';
+    if (moreBar) moreBar.innerHTML = '';
+    return;
+  }}
+
+  let htmlRows = '';
+  for (let i = 0; i < limit; i++) {{
+    const r = rows[i];
+    if (currentWTab === 'anomalies') {{
+      htmlRows += '<tr>'
+        + '<td><span class="badge-' + escHtml(r.severity) + '">' + escHtml(r.severity) + '</span></td>'
+        + '<td>' + escHtml(r.category) + '</td>'
+        + '<td>' + fmtDefLabel(r.defName, r.label, r.mode) + '</td>'
+        + '<td>' + escHtml(r.modName) + '</td>'
+        + '<td>' + escHtml(r.evidence) + '</td>'
+        + '<td>' + escHtml(r.diagnosis) + '</td>'
+        + '<td>' + escHtml(r.suggestion) + '</td>'
+        + '</tr>';
+    }} else if (currentWTab === 'baseline_cata') {{
+      htmlRows += '<tr><td>' + (i + 1) + '</td><td>' + fmtDefLabel(r.defName, r.label, r.mode) + '</td><td>' + escHtml(r.modName) + '</td>'
+        + '<td><b>' + fmtNum(r.dps) + '</b></td><td>' + fmtNum(r.theo) + '</td><td>' + fmtNum(r.eta, 'x') + '</td>'
+        + '<td>' + fmtNum(r.hitRate, '%') + '</td><td>' + fmtNum(r.vitalRate, '%') + '</td>'
+        + '<td>' + fmtNum(r.dmg3s) + '</td><td>' + fmtNum(r.volley) + '</td><td>' + fmtNum(r.cyc) + '</td>'
+        + '<td>' + fmtNum(r.range) + '</td><td>' + fmtNum(r.cost) + '</td></tr>';
+    }} else if (currentWTab === 'dark_centipede') {{
+      htmlRows += '<tr><td>' + (i + 1) + '</td><td>' + fmtDefLabel(r.defName, r.label, r.mode) + '</td><td>' + escHtml(r.modName) + '</td>'
+        + '<td><b>' + fmtNum(r.dps) + '</b></td><td>' + fmtNum(r.swarmDps) + '</td><td>' + fmtNum(r.theoDark) + '</td>'
+        + '<td>' + fmtNum(r.ratio, 'x') + '</td><td>' + fmtNum(r.hitRate, '%') + '</td>'
+        + '<td>' + fmtNum(r.dmg3s) + '</td><td>' + fmtNum(r.volley) + '</td><td>' + fmtNum(r.cyc) + '</td><td>' + fmtNum(r.range) + '</td></tr>';
+    }} else if (currentWTab === 'fixed30_leg' || currentWTab === 'fixed35_leg') {{
+      htmlRows += '<tr><td>' + (i + 1) + '</td><td>' + fmtDefLabel(r.defName, r.label, r.mode) + '</td><td>' + escHtml(r.modName) + '</td>'
+        + '<td>' + fmtNum(r.dpsBase) + '</td><td><b>' + fmtNum(r.dpsHyper) + '</b></td><td>' + fmtNum(r.range) + '</td>'
+        + '<td>' + fmtNum(r.hitRate, '%') + '</td><td>' + fmtNum(r.dmg5s) + '</td><td>' + fmtNum(r.volley) + '</td><td>' + fmtNum(r.cost) + '</td></tr>';
+    }} else if (currentWTab === 'killbox_r4a') {{
+      htmlRows += '<tr><td>' + (i + 1) + '</td><td>' + fmtDefLabel(r.defName, r.label, r.mode) + '</td><td>' + escHtml(r.modName) + '</td>'
+        + '<td>' + fmtNum(r.arcBaseDps) + '</td><td><b>' + fmtNum(r.arcDarkDps) + '</b></td><td>' + fmtNum(r.chokeDps) + '</td>'
+        + '<td>' + fmtNum(r.ffDmg) + '</td><td>' + fmtNum(r.bldgDmg) + '</td><td>' + fmtNum(r.range) + '</td></tr>';
+    }}
+  }}
+  tbody.innerHTML = htmlRows;
+
+  if (moreBar) {{
+    if (rows.length > limit) {{
+      moreBar.innerHTML = '<span>当前显示前 ' + limit + ' 条（共 ' + rows.length + ' 条）</span>'
+        + '<button type="button" class="tab-btn" onclick="showAllWeaponRows=true;renderWeaponMasterTable();">展开全部 ' + rows.length + ' 条</button>';
+    }} else {{
+      moreBar.innerHTML = '<span>共显示 ' + rows.length + ' 条匹配记录</span>';
+    }}
+  }}
+}}
+
+function applyFilters() {{
+  const f = getFilterState();
+  filterDomTable('prim-elo-table', f);
+  filterDomTable('evp-table', f);
+  filterDomTable('faction-anom-table', f);
+  renderWeaponMasterTable();
+  updateFilterSummary();
+}}
+
+function resetFilters() {{
+  const sel = document.getElementById('mod-filter');
+  const inp = document.getElementById('search-filter');
+  if (sel) sel.value = '';
+  if (inp) inp.value = '';
+  showAllWeaponRows = false;
+  applyFilters();
+}}
+
+function updateFilterSummary() {{
+  const el = document.getElementById('filter-summary');
+  if (!el) return;
+  const f = getFilterState();
+  if (currentView === 'factions') {{
+    const pRows = Array.from(document.querySelectorAll('#prim-elo-table tbody tr:not(.empty-row):not(.filter-empty-row)'));
+    const vis = pRows.filter(r => r.style.display !== 'none').length;
+    el.textContent = '主力派系：' + vis + ' / ' + pRows.length + (f.pid || f.q ? '（已筛选）' : '');
+  }} else {{
+    const list = WEAPON_TABS_DATA[currentWTab] || [];
+    const vis = list.filter(r => matchesFilter(r.pid, r.search, f)).length;
+    el.textContent = '当前武器榜：' + vis + ' / ' + list.length + (f.pid || f.q ? '（已筛选）' : '');
+  }}
 }}
 
 function sortFactionTable(tier, toggle) {{
@@ -1704,7 +2848,7 @@ function sortFactionTable(tier, toggle) {{
   }}
   const tbody = document.querySelector('#prim-elo-table tbody');
   if (!tbody) return;
-  const rows = Array.from(tbody.querySelectorAll('tr'));
+  const rows = Array.from(tbody.querySelectorAll('tr:not(.filter-empty-row)'));
   const attr = 'data-elo' + tier;
   rows.sort((a, b) => {{
     const vaStr = a.getAttribute(attr);
@@ -1736,6 +2880,7 @@ function sortFactionTable(tier, toggle) {{
     const ind = th.querySelector('.h-ind');
     if (ind) ind.textContent = isAct ? arrow : '⇅';
   }});
+  applyFilters();
 }}
 
 function switchEloChart(tier, btn) {{
@@ -1758,12 +2903,9 @@ function switchScatter(mode, btn) {{
   const curTheme = document.documentElement.getAttribute('data-theme') || 'dark';
   applyTheme(curTheme, false);
   const hashView = (window.location.hash || '').replace('#', '').toLowerCase();
-  if (hashView === 'weapons' || hashView === 'all' || hashView === 'factions') {{
-    switchMainView(hashView, false);
-  }} else {{
-    switchMainView('factions', false);
-  }}
+  switchMainView(hashView === 'weapons' ? 'weapons' : 'factions', false);
   sortFactionTable('{default_tier}', false);
+  switchWeaponTab('baseline_cata');
   const tip = document.getElementById('sc-tooltip');
   document.addEventListener('mousemove', e => {{
     const pt = e.target && e.target.closest ? e.target.closest('.sc-pt') : null;
@@ -1801,20 +2943,20 @@ function switchScatter(mode, btn) {{
         c15_str = f"{fr['elo1500']} (±{fr['ci1500']:.0f})" if fr['elo1500'] is not None else "-"
         c55_str = f"{fr['elo5500']} (±{fr['ci5500']:.0f})" if fr['elo5500'] is not None else "-"
         c100_str = f"{fr['elo10000']} (±{fr['ci10000']:.0f})" if fr['elo10000'] is not None else "-"
-        md.append(f"| {i} | `{fr['faction']}` | {fr['modName']} | {c15_str} | {c55_str} | {c100_str} | **{fr['compositeElo']:.1f} ± {fr['compositeCi95']:.1f}** | {fr['winRate']*100:.1f}% | {fr['quadrant']} | {fr['varianceTag']} |")
+        md.append(f"| {i} | `{def_with_label_text(fr['faction'], fr.get('label',''))}` | {fr['modName']} | {c15_str} | {c55_str} | {c100_str} | **{fr['compositeElo']:.1f} ± {fr['compositeCi95']:.1f}** | {fr['winRate']*100:.1f}% | {fr['quadrant']} | {fr['varianceTag']} |")
 
     if sec_facs:
         md.append(f"\n### 2.1 {len(sec_facs)} 副派系跨档保守 BT Elo 榜\n")
         md.append("| # | 派系 | 模组 | 局数 | **跨档 Elo ± 95%CI** | 胜率 | 四象限 |")
         md.append("|---:|---|---|---:|---:|---:|---|")
         for i, fr in enumerate(sec_facs, 1):
-            md.append(f"| {i} | `{fr['faction']}` | {fr['modName']} | {fr['matches']} | **{fr['compositeElo']:.1f} ± {fr['compositeCi95']:.1f}** | {fr['winRate']*100:.1f}% | {fr['quadrant']} |")
+            md.append(f"| {i} | `{def_with_label_text(fr['faction'], fr.get('label',''))}` | {fr['modName']} | {fr['matches']} | **{fr['compositeElo']:.1f} ± {fr['compositeCi95']:.1f}** | {fr['winRate']*100:.1f}% | {fr['quadrant']} |")
 
     md.append("\n## 三、独立 R4-B KillboxEvP 攻防破阵榜（Top 30）\n")
     md.append("| # | 袭击派系 | 局数 | 破阵率 | 守军损失 | 建筑损毁 | 场均即死 | EvP 帝国指数 |")
     md.append("|---:|---|---:|---:|---:|---:|---:|---:|")
     for i, e in enumerate(bt_bundle["evpRows"][:30], 1):
-        md.append(f"| {i} | `{e['faction']}` | {e['matches']} | {e['breachRate']*100:.1f}% | {e['avgDefLoss']*100:.1f}% | {e['avgBldgDmg']:.0f} | {e['avgInstakills']:.2f} | **{e['evpEmpireIndex']:.1f}** |")
+        md.append(f"| {i} | `{def_with_label_text(e['faction'], e.get('label',''))}` | {e['matches']} | {e['breachRate']*100:.1f}% | {e['avgDefLoss']*100:.1f}% | {e['avgBldgDmg']:.0f} | {e['avgInstakills']:.2f} | **{e['evpEmpireIndex']:.1f}** |")
 
     md.append("\n## 四、双工况武器 Top 20\n### 4.1 白板工况（Aim=1.0，骑士装甲）\n")
     for i, (lbl, v) in enumerate(base_board[:20], 1):

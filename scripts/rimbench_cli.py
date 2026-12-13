@@ -23,7 +23,9 @@ if not os.path.isfile(RIMWORLD_EXE):
     RIMWORLD_EXE = os.path.join(RIMWORLD_DIR, "RimWorldWin64.exe")
 SAVE_ROOT = os.path.expandvars(r"%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios")
 MODS_CONFIG = os.path.join(SAVE_ROOT, "Config", "ModsConfig.xml")
-BENCH_ROOT = os.path.join(SAVE_ROOT, "RimBench")
+_SCRIPT_PARENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MOD_ROOT = _SCRIPT_PARENT if os.path.isfile(os.path.join(_SCRIPT_PARENT, "About", "About.xml")) else r"e:\SteamLibrary\steamapps\common\RimWorld\Mods\RimBench"
+BENCH_ROOT = os.path.join(MOD_ROOT, "BenchData")
 INBOX_DIR = os.path.join(BENCH_ROOT, "inbox")
 OUTBOX_DIR = os.path.join(BENCH_ROOT, "outbox")
 STATUS_FILE = os.path.join(BENCH_ROOT, "status.json")
@@ -187,7 +189,15 @@ def main():
     ap.add_argument("--no-auto-quit", action="store_true")
     ap.add_argument("--no-mute", action="store_true", help="Do not mute RimWorld audio during benchmark launch")
     ap.add_argument("--enable-mod", action="store_true", help="Automatically add zyszhao.rimbench to ModsConfig.xml if missing")
+    ap.add_argument("--data-dir", default=None, help="Override RimBench BenchData root directory (defaults to <ModRoot>/BenchData)")
     args = ap.parse_args()
+
+    global BENCH_ROOT, INBOX_DIR, OUTBOX_DIR, STATUS_FILE
+    if args.data_dir:
+        BENCH_ROOT = os.path.abspath(args.data_dir)
+        INBOX_DIR = os.path.join(BENCH_ROOT, "inbox")
+        OUTBOX_DIR = os.path.join(BENCH_ROOT, "outbox")
+        STATUS_FILE = os.path.join(BENCH_ROOT, "status.json")
 
     os.makedirs(INBOX_DIR, exist_ok=True)
     os.makedirs(OUTBOX_DIR, exist_ok=True)
@@ -235,6 +245,8 @@ def main():
         sys.exit(1)
 
     cmd = [RIMWORLD_EXE, "-quicktest", f"-rimbench-job={job_path}"]
+    if args.data_dir:
+        cmd.append(f"-rimbench-data-dir={BENCH_ROOT}")
     if not args.no_mute:
         cmd.append("-rimbench-mute")
     print(f"[RimBench CLI] Launching unattended RimWorld (muted={not args.no_mute}): {' '.join(cmd)}")
