@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- Dedicated pure-Baseliner Human PawnKind for RimBench controlled shooters & armor dummies.
+       Isolated from Humanoid Alien Races (HAR) race-injection pools so every test uses an identical 1.0x Human. -->
+  <PawnKindDef>
+    <defName>RimBench_StandardHuman</defName>
+    <label>benchmark human</label>
+    <race>Human</race>
+    <combatPower>50</combatPower>
+    <isFighter>true</isFighter>
+    <apparelIgnoreSeasons>true</apparelIgnoreSeasons>
+    <forceNormalGearQuality>true</forceNormalGearQuality>
+    <backstoryFiltersOverride>
+      <li>
+        <categories>
+          <li>Offworld</li>
+        </categories>
+      </li>
+    </backstoryFiltersOverride>
+    <chemicalAddictionChance>0</chemicalAddictionChance>
+    <initialWillRange>0~0</initialWillRange>
+    <initialResistanceRange>0~0</initialResistanceRange>
+  </PawnKindDef>
+</Defs>

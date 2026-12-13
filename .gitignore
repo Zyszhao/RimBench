@@ -1,0 +1,20 @@
+# .NET / Visual Studio / Rider build artifacts
+Source/**/obj/
+Source/**/bin/
+1.7/Assemblies/*.pdb
+*.user
+*.suo
+.vs/
+.vscode/
+
+# Python
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Temporary / OS files
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db

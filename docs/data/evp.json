@@ -1,0 +1,1964 @@
+{
+  "evp": [
+    {
+      "faction": "SEC_Faction_AlfausUnion",
+      "pid": "secretarynexus.secretarynexusracemod",
+      "modName": "Secretary Nexus a clone race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 2.75,
+      "avgBldgDmg": 4681.2,
+      "avgTicks": 690.0,
+      "evpToxicity": 5.09,
+      "evpRawScore": 377.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 4311.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 5051.0
+        }
+      },
+      "evpEmpireIndex": 134.2
+    },
+    {
+      "faction": "SEC_Faction_Local_Secretary_Nexus",
+      "pid": "secretarynexus.secretarynexusracemod",
+      "modName": "Secretary Nexus a clone race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 16.5,
+      "avgBldgDmg": 6993.2,
+      "avgTicks": 1020.0,
+      "evpToxicity": 20.0,
+      "evpRawScore": 377.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 4923.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 9063.5
+        }
+      },
+      "evpEmpireIndex": 134.2
+    },
+    {
+      "faction": "Venarium_Wanderer",
+      "pid": "yukishiro.venariumrace",
+      "modName": "Venarium Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 1.5,
+      "avgBldgDmg": 7436.0,
+      "avgTicks": 1027.5,
+      "evpToxicity": 5.22,
+      "evpRawScore": 377.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 6330.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 8541.5
+        }
+      },
+      "evpEmpireIndex": 134.2
+    },
+    {
+      "faction": "Milira_AngelismChurch",
+      "pid": "ancot.milirarace",
+      "modName": "Milira Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 1.75,
+      "avgBldgDmg": 12017.2,
+      "avgTicks": 1695.0,
+      "evpToxicity": 7.76,
+      "evpRawScore": 377.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 13510.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 10524.0
+        }
+      },
+      "evpEmpireIndex": 134.2
+    },
+    {
+      "faction": "Pirate",
+      "pid": "ludeon.rimworld",
+      "modName": "Core",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 6.5,
+      "avgBldgDmg": 15034.5,
+      "avgTicks": 1717.5,
+      "evpToxicity": 14.02,
+      "evpRawScore": 377.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 7940.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 22128.5
+        }
+      },
+      "evpEmpireIndex": 134.2
+    },
+    {
+      "faction": "MooseTribe",
+      "pid": "waffelf.moosesianrace",
+      "modName": "Moosesian race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 4.0,
+      "avgBldgDmg": 6787.8,
+      "avgTicks": 1837.5,
+      "evpToxicity": 7.39,
+      "evpRawScore": 377.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 4202.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 9373.0
+        }
+      },
+      "evpEmpireIndex": 134.2
+    },
+    {
+      "faction": "HawkiriaCommunistUnion",
+      "pid": "dackbird.hawkiaracemod",
+      "modName": "Hawkia Race Mod",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 1.5,
+      "avgBldgDmg": 3996.2,
+      "avgTicks": 1807.5,
+      "evpToxicity": 3.5,
+      "evpRawScore": 366.9,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 5117.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2875.5
+        }
+      },
+      "evpEmpireIndex": 130.5
+    },
+    {
+      "faction": "Korossa_Dominion",
+      "pid": "gyun.0.6.3.1",
+      "modName": "Korossa: scorched brass",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 4693.0,
+      "avgTicks": 1822.5,
+      "evpToxicity": 2.6,
+      "evpRawScore": 365.3,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1825.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 7561.0
+        }
+      },
+      "evpEmpireIndex": 129.9
+    },
+    {
+      "faction": "Celes_BeaconFaction",
+      "pid": "team.acs.celestiarace",
+      "modName": "[ACS]Celestia Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 3.25,
+      "avgBldgDmg": 2770.0,
+      "avgTicks": 1087.5,
+      "evpToxicity": 4.63,
+      "evpRawScore": 361.6,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1496.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 4043.5
+        }
+      },
+      "evpEmpireIndex": 128.6
+    },
+    {
+      "faction": "Korossa_Fallers",
+      "pid": "gyun.0.6.3.1",
+      "modName": "Korossa: scorched brass",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.5,
+      "avgBldgDmg": 4355.2,
+      "avgTicks": 1612.5,
+      "evpToxicity": 2.68,
+      "evpRawScore": 359.7,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1933.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 6777.0
+        }
+      },
+      "evpEmpireIndex": 127.9
+    },
+    {
+      "faction": "Tailin_Faction",
+      "pid": "lepechandeusro.tailin",
+      "modName": "tailin race1.2.3",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 1.75,
+      "avgBldgDmg": 2808.2,
+      "avgTicks": 1402.5,
+      "evpToxicity": 3.15,
+      "evpRawScore": 335.7,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1314.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 4302.5
+        }
+      },
+      "evpEmpireIndex": 119.4
+    },
+    {
+      "faction": "Roren_RorensiaFactionReligion",
+      "pid": "po210.rorenracemodofficial",
+      "modName": "Roren, The People of Rorensia [Race Mod] [1.6]",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 3767.8,
+      "avgTicks": 2520.0,
+      "evpToxicity": 1.88,
+      "evpRawScore": 333.0,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2927.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 4608.5
+        }
+      },
+      "evpEmpireIndex": 118.4
+    },
+    {
+      "faction": "ROH",
+      "pid": "picksungyi.horanrace",
+      "modName": "Horan, The tiny tiger race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 3601.2,
+      "avgTicks": 1260.0,
+      "evpToxicity": 2.05,
+      "evpRawScore": 332.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1143.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 6059.0
+        }
+      },
+      "evpEmpireIndex": 118.2
+    },
+    {
+      "faction": "Rabbitish",
+      "pid": "runnelatki.rabbieracemod",
+      "modName": "Rabbie The Moonrabbit race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 3614.2,
+      "avgTicks": 2047.5,
+      "evpToxicity": 1.81,
+      "evpRawScore": 328.4,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 3394.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 3834.5
+        }
+      },
+      "evpEmpireIndex": 116.8
+    },
+    {
+      "faction": "HYCivil",
+      "pid": "sanoo6.haeyangracemod",
+      "modName": "Haeyang Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 3272.5,
+      "avgTicks": 2362.5,
+      "evpToxicity": 1.89,
+      "evpRawScore": 322.7,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2905.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 3640.0
+        }
+      },
+      "evpEmpireIndex": 114.8
+    },
+    {
+      "faction": "LapinEmpire",
+      "pid": "ryubyee.lapinrace",
+      "modName": "Lapin_Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 1.0,
+      "avgBldgDmg": 2566.5,
+      "avgTicks": 1575.0,
+      "evpToxicity": 2.28,
+      "evpRawScore": 315.0,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 679.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 4454.0
+        }
+      },
+      "evpEmpireIndex": 112.0
+    },
+    {
+      "faction": "AR_Faction_NPC",
+      "pid": "misstalls.aliailerace",
+      "modName": "Aliaile Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.5,
+      "avgBldgDmg": 2650.0,
+      "avgTicks": 1800.0,
+      "evpToxicity": 1.82,
+      "evpRawScore": 308.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1684.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 3615.5
+        }
+      },
+      "evpEmpireIndex": 109.7
+    },
+    {
+      "faction": "Rakinia",
+      "pid": "solaris.ratkinracemod",
+      "modName": "NewRatkinPlus",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 2.5,
+      "avgBldgDmg": 1449.0,
+      "avgTicks": 2407.5,
+      "evpToxicity": 3.22,
+      "evpRawScore": 308.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 707.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2191.0
+        }
+      },
+      "evpEmpireIndex": 109.7
+    },
+    {
+      "faction": "YuranNPC",
+      "pid": "rooandgloomy.yuranracemod",
+      "modName": "Yuran race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 0.975,
+      "avgInstakills": 0.75,
+      "avgBldgDmg": 2557.5,
+      "avgTicks": 2220.0,
+      "evpToxicity": 2.03,
+      "evpRawScore": 304.7,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 576.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 0.95,
+          "avgBldgDmg": 4539.0
+        }
+      },
+      "evpEmpireIndex": 108.4
+    },
+    {
+      "faction": "UNT",
+      "pid": "picksungyi.horanrace",
+      "modName": "Horan, The tiny tiger race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 2815.2,
+      "avgTicks": 1470.0,
+      "evpToxicity": 1.41,
+      "evpRawScore": 304.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2309.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 3321.0
+        }
+      },
+      "evpEmpireIndex": 108.3
+    },
+    {
+      "faction": "Wolfein_Faction_Rebel",
+      "pid": "melondove.wolfeinrace",
+      "modName": "Wolfein Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 0.9,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 3395.0,
+      "avgTicks": 2940.0,
+      "evpToxicity": 1.95,
+      "evpRawScore": 304.4,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 0.8,
+          "avgBldgDmg": 3350.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 3439.5
+        }
+      },
+      "evpEmpireIndex": 108.3
+    },
+    {
+      "faction": "UrielCult",
+      "pid": "asel.monolynrace",
+      "modName": "Monolyn Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 2756.5,
+      "avgTicks": 1950.0,
+      "evpToxicity": 1.38,
+      "evpRawScore": 302.7,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2300.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 3212.5
+        }
+      },
+      "evpEmpireIndex": 107.6
+    },
+    {
+      "faction": "Kiiro_Faction",
+      "pid": "ancot.kiirorace",
+      "modName": "Kiiro Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 0.95,
+      "avgInstakills": 0.75,
+      "avgBldgDmg": 2501.5,
+      "avgTicks": 2437.5,
+      "evpToxicity": 2.0,
+      "evpRawScore": 297.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 0.9,
+          "avgBldgDmg": 2019.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2983.5
+        }
+      },
+      "evpEmpireIndex": 105.8
+    },
+    {
+      "faction": "Wolfein_Faction_MegaCorp",
+      "pid": "melondove.wolfeinrace",
+      "modName": "Wolfein Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 0.95,
+      "avgInstakills": 1.0,
+      "avgBldgDmg": 2332.2,
+      "avgTicks": 2040.0,
+      "evpToxicity": 2.17,
+      "evpRawScore": 297.0,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 0.9,
+          "avgBldgDmg": 1983.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2681.5
+        }
+      },
+      "evpEmpireIndex": 105.6
+    },
+    {
+      "faction": "Heyra_RenoFaction",
+      "pid": "foxed.heyrathehorned",
+      "modName": "Heyra the Horned (Revived)",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 1.75,
+      "avgBldgDmg": 1467.8,
+      "avgTicks": 1567.5,
+      "evpToxicity": 2.48,
+      "evpRawScore": 295.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 947.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1988.5
+        }
+      },
+      "evpEmpireIndex": 105.1
+    },
+    {
+      "faction": "Moyo2_HavenFaction",
+      "pid": "nemonian.my2",
+      "modName": "Moyo2.0-Blood stained business",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 2365.0,
+      "avgTicks": 2647.5,
+      "evpToxicity": 1.43,
+      "evpRawScore": 295.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1792.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2937.5
+        }
+      },
+      "evpEmpireIndex": 105.1
+    },
+    {
+      "faction": "Cinder_OutlanderCivil",
+      "pid": "breadmo.cinders",
+      "modName": "Cinders of the Embergarden",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 2339.2,
+      "avgTicks": 2872.5,
+      "evpToxicity": 1.42,
+      "evpRawScore": 294.7,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 147.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 4531.0
+        }
+      },
+      "evpEmpireIndex": 104.8
+    },
+    {
+      "faction": "MRF_Hyperborea",
+      "pid": "vamv.maruracemod",
+      "modName": "Maru Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.75,
+      "avgBldgDmg": 1935.2,
+      "avgTicks": 2190.0,
+      "evpToxicity": 1.72,
+      "evpRawScore": 291.6,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1409.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2461.5
+        }
+      },
+      "evpEmpireIndex": 103.7
+    },
+    {
+      "faction": "Mechanoid",
+      "pid": "ludeon.rimworld",
+      "modName": "Core",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 0.95,
+      "avgInstakills": 0.75,
+      "avgBldgDmg": 1993.5,
+      "avgTicks": 2850.0,
+      "evpToxicity": 1.75,
+      "evpRawScore": 282.3,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 0.9,
+          "avgBldgDmg": 1590.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2397.0
+        }
+      },
+      "evpEmpireIndex": 100.4
+    },
+    {
+      "faction": "Empire",
+      "pid": "ludeon.rimworld.royalty",
+      "modName": "Royalty",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 0.9,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 2774.0,
+      "avgTicks": 2632.5,
+      "evpToxicity": 1.39,
+      "evpRawScore": 281.2,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 0.8,
+          "avgBldgDmg": 1983.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 3565.0
+        }
+      },
+      "evpEmpireIndex": 100.0
+    },
+    {
+      "faction": "MooseChurch",
+      "pid": "waffelf.moosesianrace",
+      "modName": "Moosesian race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 2.75,
+      "avgBldgDmg": 383.2,
+      "avgTicks": 1552.5,
+      "evpToxicity": 2.94,
+      "evpRawScore": 281.0,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 144.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 622.5
+        }
+      },
+      "evpEmpireIndex": 99.9
+    },
+    {
+      "faction": "MRF_HyperboreaA",
+      "pid": "vamv.maruracemod",
+      "modName": "Maru Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 1727.0,
+      "avgTicks": 1710.0,
+      "evpToxicity": 0.86,
+      "evpRawScore": 271.8,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1079.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2374.5
+        }
+      },
+      "evpEmpireIndex": 96.7
+    },
+    {
+      "faction": "EponicUnicornFaction",
+      "pid": "epona.eponadynasticrise",
+      "modName": "Epona Dynastic Rise",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 1.0,
+      "avgBldgDmg": 1097.0,
+      "avgTicks": 960.0,
+      "evpToxicity": 1.55,
+      "evpRawScore": 270.9,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 931.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1262.5
+        }
+      },
+      "evpEmpireIndex": 96.3
+    },
+    {
+      "faction": "ProtyHive",
+      "pid": "roo.antyracemod",
+      "modName": "Anty the war ant race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 1.0,
+      "avgBldgDmg": 1055.5,
+      "avgTicks": 2190.0,
+      "evpToxicity": 1.53,
+      "evpRawScore": 269.7,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 845.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1265.5
+        }
+      },
+      "evpEmpireIndex": 95.9
+    },
+    {
+      "faction": "Heyra_Rong_Faction",
+      "pid": "foxed.heyrathehorned",
+      "modName": "Heyra the Horned (Revived)",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.75,
+      "avgBldgDmg": 1194.5,
+      "avgTicks": 1192.5,
+      "evpToxicity": 1.35,
+      "evpRawScore": 269.3,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1045.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1343.5
+        }
+      },
+      "evpEmpireIndex": 95.8
+    },
+    {
+      "faction": "NY_SmeltedLoongUnion",
+      "pid": "ny.smeltedloong",
+      "modName": "中式龙娘——冶龍 SMELTED LOONG",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 1635.0,
+      "avgTicks": 2242.5,
+      "evpToxicity": 0.82,
+      "evpRawScore": 269.1,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 928.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2341.5
+        }
+      },
+      "evpEmpireIndex": 95.7
+    },
+    {
+      "faction": "Heyra_TradFaction",
+      "pid": "foxed.heyrathehorned",
+      "modName": "Heyra the Horned (Revived)",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 1405.8,
+      "avgTicks": 1890.0,
+      "evpToxicity": 0.95,
+      "evpRawScore": 266.7,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 845.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1966.5
+        }
+      },
+      "evpEmpireIndex": 94.8
+    },
+    {
+      "faction": "Rukaya_BrokenStarCorps",
+      "pid": "zyszhao.rukayarace.dev",
+      "modName": "Rukaya Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 1396.5,
+      "avgTicks": 577.5,
+      "evpToxicity": 0.95,
+      "evpRawScore": 266.4,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1503.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1289.5
+        }
+      },
+      "evpEmpireIndex": 94.7
+    },
+    {
+      "faction": "Moyo2_CartelFaction",
+      "pid": "nemonian.my2",
+      "modName": "Moyo2.0-Blood stained business",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 0.8,
+      "avgInstakills": 0.75,
+      "avgBldgDmg": 2519.5,
+      "avgTicks": 2310.0,
+      "evpToxicity": 2.01,
+      "evpRawScore": 265.1,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 0.6,
+          "avgBldgDmg": 652.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 4386.5
+        }
+      },
+      "evpEmpireIndex": 94.3
+    },
+    {
+      "faction": "Fusang_Hidden",
+      "pid": "zuoyao.ravenrace",
+      "modName": "Raven Race - Embers in Shadow",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 2.5,
+      "avgBldgDmg": 0.0,
+      "avgTicks": 1065.0,
+      "evpToxicity": 2.5,
+      "evpRawScore": 265.0,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 0.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 0.0
+        }
+      },
+      "evpEmpireIndex": 94.2
+    },
+    {
+      "faction": "EponicKingdomFaction",
+      "pid": "epona.eponadynasticrise",
+      "modName": "Epona Dynastic Rise",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 1335.8,
+      "avgTicks": 1687.5,
+      "evpToxicity": 0.92,
+      "evpRawScore": 264.6,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 732.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1939.5
+        }
+      },
+      "evpEmpireIndex": 94.1
+    },
+    {
+      "faction": "BoriFaction",
+      "pid": "millap.bori",
+      "modName": "Bori race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 0.85,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 2385.2,
+      "avgTicks": 2760.0,
+      "evpToxicity": 1.44,
+      "evpRawScore": 263.1,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 879.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 0.7,
+          "avgBldgDmg": 3891.0
+        }
+      },
+      "evpEmpireIndex": 93.6
+    },
+    {
+      "faction": "VV_ViviFederation",
+      "pid": "gguake.race.vivi",
+      "modName": "Vivi Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.75,
+      "avgBldgDmg": 937.5,
+      "avgTicks": 1342.5,
+      "evpToxicity": 1.22,
+      "evpRawScore": 261.6,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 859.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1015.5
+        }
+      },
+      "evpEmpireIndex": 93.0
+    },
+    {
+      "faction": "MRF_HyperboreaB",
+      "pid": "vamv.maruracemod",
+      "modName": "Maru Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 1168.5,
+      "avgTicks": 1477.5,
+      "evpToxicity": 0.83,
+      "evpRawScore": 259.6,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 715.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1622.0
+        }
+      },
+      "evpEmpireIndex": 92.3
+    },
+    {
+      "faction": "Astarer_Court",
+      "pid": "ninedaylongbow.astarrace",
+      "modName": "Astar Race Beta",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.75,
+      "avgBldgDmg": 707.5,
+      "avgTicks": 1042.5,
+      "evpToxicity": 1.1,
+      "evpRawScore": 254.7,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1415.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 0.0
+        }
+      },
+      "evpEmpireIndex": 90.6
+    },
+    {
+      "faction": "Rukaya_DrifterAlliance",
+      "pid": "zyszhao.rukayarace.dev",
+      "modName": "Rukaya Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 923.8,
+      "avgTicks": 1312.5,
+      "evpToxicity": 0.71,
+      "evpRawScore": 252.2,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1847.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 0.0
+        }
+      },
+      "evpEmpireIndex": 89.7
+    },
+    {
+      "faction": "Mincho_Faction",
+      "pid": "sutsutman.minchothemintchocoslimeharver",
+      "modName": "Mincho, The Mint Choco Slime ~ HAR ver.",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 883.2,
+      "avgTicks": 1815.0,
+      "evpToxicity": 0.69,
+      "evpRawScore": 251.0,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 908.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 858.5
+        }
+      },
+      "evpEmpireIndex": 89.3
+    },
+    {
+      "faction": "AxolotlWanderingDynasty",
+      "pid": "hentailoliteam.axolotl",
+      "modName": "MoeLotl Race",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 838.8,
+      "avgTicks": 1065.0,
+      "evpToxicity": 0.67,
+      "evpRawScore": 249.7,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 8.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1669.0
+        }
+      },
+      "evpEmpireIndex": 88.8
+    },
+    {
+      "faction": "SR_ClanFaction",
+      "pid": "gugustar.snowrabbitracebeta",
+      "modName": "SnowRabbit Race Beta",
+      "matches": 4,
+      "breachRate": 1.0,
+      "avgDefLoss": 1.0,
+      "avgInstakills": 1.0,
+      "avgBldgDmg": 362.2,
+      "avgTicks": 1215.0,
+      "evpToxicity": 1.18,
+      "evpRawScore": 248.9,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 296.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 428.0
+        }
+      },
+      "evpEmpireIndex": 88.5
+    },
+    {
+      "faction": "Miho_Faction_Supremacist",
+      "pid": "miho.fortifiedoutremer",
+      "modName": "Miho, the celestial fox",
+      "matches": 4,
+      "breachRate": 0.75,
+      "avgDefLoss": 0.9,
+      "avgInstakills": 0.5,
+      "avgBldgDmg": 5849.5,
+      "avgTicks": 2407.5,
+      "evpToxicity": 3.42,
+      "evpRawScore": 330.8,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.5,
+          "avgDefLoss": 0.8,
+          "avgBldgDmg": 1583.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 10115.5
+        }
+      },
+      "evpEmpireIndex": 117.6
+    },
+    {
+      "faction": "Roren_RorensiaFaction",
+      "pid": "po210.rorenracemodofficial",
+      "modName": "Roren, The People of Rorensia [Race Mod] [1.6]",
+      "matches": 4,
+      "breachRate": 0.75,
+      "avgDefLoss": 0.75,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 3380.2,
+      "avgTicks": 2610.0,
+      "evpToxicity": 1.69,
+      "evpRawScore": 245.8,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.5,
+          "avgDefLoss": 0.5,
+          "avgBldgDmg": 1533.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 5227.0
+        }
+      },
+      "evpEmpireIndex": 87.4
+    },
+    {
+      "faction": "PAS_Faction_FukurouExpress",
+      "pid": "chinon.passer",
+      "modName": "Passer Race",
+      "matches": 4,
+      "breachRate": 0.75,
+      "avgDefLoss": 0.8,
+      "avgInstakills": 0.5,
+      "avgBldgDmg": 1552.2,
+      "avgTicks": 2730.0,
+      "evpToxicity": 1.28,
+      "evpRawScore": 209.6,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.5,
+          "avgDefLoss": 0.6,
+          "avgBldgDmg": 1350.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1754.5
+        }
+      },
+      "evpEmpireIndex": 74.5
+    },
+    {
+      "faction": "HawkiriaEmpire",
+      "pid": "dackbird.hawkiaracemod",
+      "modName": "Hawkia Race Mod",
+      "matches": 4,
+      "breachRate": 0.75,
+      "avgDefLoss": 0.75,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 1792.2,
+      "avgTicks": 1027.5,
+      "evpToxicity": 1.15,
+      "evpRawScore": 202.6,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.5,
+          "avgDefLoss": 0.5,
+          "avgBldgDmg": 589.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2995.5
+        }
+      },
+      "evpEmpireIndex": 72.0
+    },
+    {
+      "faction": "EponicRobberFaction",
+      "pid": "epona.eponadynasticrise",
+      "modName": "Epona Dynastic Rise",
+      "matches": 4,
+      "breachRate": 0.75,
+      "avgDefLoss": 0.8,
+      "avgInstakills": 0.5,
+      "avgBldgDmg": 1229.2,
+      "avgTicks": 1867.5,
+      "evpToxicity": 1.11,
+      "evpRawScore": 199.9,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.5,
+          "avgDefLoss": 0.6,
+          "avgBldgDmg": 957.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1501.0
+        }
+      },
+      "evpEmpireIndex": 71.1
+    },
+    {
+      "faction": "Milira_Faction",
+      "pid": "ancot.milirarace",
+      "modName": "Milira Race",
+      "matches": 4,
+      "breachRate": 0.75,
+      "avgDefLoss": 0.75,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 1844.5,
+      "avgTicks": 1680.0,
+      "evpToxicity": 0.92,
+      "evpRawScore": 199.7,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.5,
+          "avgDefLoss": 0.5,
+          "avgBldgDmg": 987.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 2702.0
+        }
+      },
+      "evpEmpireIndex": 71.0
+    },
+    {
+      "faction": "SR_Faction",
+      "pid": "gugustar.snowrabbitracebeta",
+      "modName": "SnowRabbit Race Beta",
+      "matches": 4,
+      "breachRate": 0.75,
+      "avgDefLoss": 0.8,
+      "avgInstakills": 0.75,
+      "avgBldgDmg": 486.0,
+      "avgTicks": 2512.5,
+      "evpToxicity": 0.99,
+      "evpRawScore": 182.1,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.5,
+          "avgDefLoss": 0.6,
+          "avgBldgDmg": 481.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 490.5
+        }
+      },
+      "evpEmpireIndex": 64.8
+    },
+    {
+      "faction": "SR_SophoditeFaction",
+      "pid": "gugustar.snowrabbitracebeta",
+      "modName": "SnowRabbit Race Beta",
+      "matches": 4,
+      "breachRate": 0.75,
+      "avgDefLoss": 0.8,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 245.5,
+      "avgTicks": 1642.5,
+      "evpToxicity": 0.37,
+      "evpRawScore": 165.9,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.5,
+          "avgDefLoss": 0.6,
+          "avgBldgDmg": 406.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 85.0
+        }
+      },
+      "evpEmpireIndex": 59.0
+    },
+    {
+      "faction": "AntyHive_B",
+      "pid": "roo.antyracemod",
+      "modName": "Anty the war ant race",
+      "matches": 4,
+      "breachRate": 0.5,
+      "avgDefLoss": 0.8,
+      "avgInstakills": 0.5,
+      "avgBldgDmg": 2275.0,
+      "avgTicks": 3202.5,
+      "evpToxicity": 1.64,
+      "evpRawScore": 209.3,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.6,
+          "avgBldgDmg": 2598.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1952.0
+        }
+      },
+      "evpEmpireIndex": 74.4
+    },
+    {
+      "faction": "Bori_WC_Faction",
+      "pid": "millap.bori",
+      "modName": "Bori race",
+      "matches": 4,
+      "breachRate": 0.5,
+      "avgDefLoss": 0.5,
+      "avgInstakills": 1.25,
+      "avgBldgDmg": 3416.5,
+      "avgTicks": 2910.0,
+      "evpToxicity": 2.96,
+      "evpRawScore": 207.5,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.0,
+          "avgBldgDmg": 0.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 6833.0
+        }
+      },
+      "evpEmpireIndex": 73.8
+    },
+    {
+      "faction": "Miho_Faction_Megacorp",
+      "pid": "miho.fortifiedoutremer",
+      "modName": "Miho, the celestial fox",
+      "matches": 4,
+      "breachRate": 0.5,
+      "avgDefLoss": 0.525,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 3627.2,
+      "avgTicks": 3607.5,
+      "evpToxicity": 1.81,
+      "evpRawScore": 195.4,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.1,
+          "avgBldgDmg": 854.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 0.95,
+          "avgBldgDmg": 6400.5
+        }
+      },
+      "evpEmpireIndex": 69.5
+    },
+    {
+      "faction": "Cinder_ESDSP",
+      "pid": "breadmo.cinders",
+      "modName": "Cinders of the Embergarden",
+      "matches": 4,
+      "breachRate": 0.5,
+      "avgDefLoss": 0.75,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 1711.5,
+      "avgTicks": 1515.0,
+      "evpToxicity": 1.11,
+      "evpRawScore": 179.6,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.5,
+          "avgBldgDmg": 358.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 3064.5
+        }
+      },
+      "evpEmpireIndex": 63.9
+    },
+    {
+      "faction": "AntyHive",
+      "pid": "roo.antyracemod",
+      "modName": "Anty the war ant race",
+      "matches": 4,
+      "breachRate": 0.5,
+      "avgDefLoss": 0.65,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 1852.0,
+      "avgTicks": 2640.0,
+      "evpToxicity": 0.93,
+      "evpRawScore": 162.8,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.3,
+          "avgBldgDmg": 497.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 3207.0
+        }
+      },
+      "evpEmpireIndex": 57.9
+    },
+    {
+      "faction": "Mugirl_GiantCorporation",
+      "pid": "har.mugirlrace",
+      "modName": "Mugirl Race",
+      "matches": 4,
+      "breachRate": 0.5,
+      "avgDefLoss": 0.4,
+      "avgInstakills": 0.25,
+      "avgBldgDmg": 1981.2,
+      "avgTicks": 1567.5,
+      "evpToxicity": 1.24,
+      "evpRawScore": 129.9,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 0.8,
+          "avgBldgDmg": 3962.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.0,
+          "avgBldgDmg": 0.0
+        }
+      },
+      "evpEmpireIndex": 46.2
+    },
+    {
+      "faction": "AntyHive_C",
+      "pid": "roo.antyracemod",
+      "modName": "Anty the war ant race",
+      "matches": 4,
+      "breachRate": 0.5,
+      "avgDefLoss": 0.5,
+      "avgInstakills": 0.5,
+      "avgBldgDmg": 687.5,
+      "avgTicks": 1035.0,
+      "evpToxicity": 0.84,
+      "evpRawScore": 112.1,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 1.0,
+          "avgDefLoss": 1.0,
+          "avgBldgDmg": 1375.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.0,
+          "avgBldgDmg": 0.0
+        }
+      },
+      "evpEmpireIndex": 39.9
+    },
+    {
+      "faction": "NivarianSurvivorTeam",
+      "pid": "keeptpa.nivarianrace",
+      "modName": "Nivarian Race",
+      "matches": 4,
+      "breachRate": 0.25,
+      "avgDefLoss": 0.25,
+      "avgInstakills": 0.75,
+      "avgBldgDmg": 140.0,
+      "avgTicks": 3607.5,
+      "evpToxicity": 0.82,
+      "evpRawScore": 52.1,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.0,
+          "avgBldgDmg": 0.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 0.5,
+          "avgDefLoss": 0.5,
+          "avgBldgDmg": 280.0
+        }
+      },
+      "evpEmpireIndex": 18.5
+    },
+    {
+      "faction": "CC_ChapchuCity",
+      "pid": "altos.chapchu",
+      "modName": "ChapChu - 찹츄 (베타)",
+      "matches": 4,
+      "breachRate": 0.25,
+      "avgDefLoss": 0.25,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 356.8,
+      "avgTicks": 532.5,
+      "evpToxicity": 0.18,
+      "evpRawScore": 45.1,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.5,
+          "avgDefLoss": 0.5,
+          "avgBldgDmg": 713.5
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.0,
+          "avgBldgDmg": 0.0
+        }
+      },
+      "evpEmpireIndex": 16.0
+    },
+    {
+      "faction": "RaphaelCult",
+      "pid": "asel.monolynrace",
+      "modName": "Monolyn Race",
+      "matches": 4,
+      "breachRate": 0.25,
+      "avgDefLoss": 0.275,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 0.0,
+      "avgTicks": 4027.5,
+      "evpToxicity": 0.0,
+      "evpRawScore": 37.8,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.5,
+          "avgDefLoss": 0.5,
+          "avgBldgDmg": 0.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.05,
+          "avgBldgDmg": 0.0
+        }
+      },
+      "evpEmpireIndex": 13.4
+    },
+    {
+      "faction": "Lapin_Turncoat",
+      "pid": "ryubyee.lapinrace",
+      "modName": "Lapin_Race",
+      "matches": 4,
+      "breachRate": 0.0,
+      "avgDefLoss": 0.2,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 973.2,
+      "avgTicks": 4200.0,
+      "evpToxicity": 0.49,
+      "evpRawScore": 51.2,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.3,
+          "avgBldgDmg": 560.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.1,
+          "avgBldgDmg": 1386.5
+        }
+      },
+      "evpEmpireIndex": 18.2
+    },
+    {
+      "faction": "HYEmpire",
+      "pid": "sanoo6.haeyangracemod",
+      "modName": "Haeyang Race",
+      "matches": 4,
+      "breachRate": 0.0,
+      "avgDefLoss": 0.0,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 0.0,
+      "avgTicks": 0.0,
+      "evpToxicity": 0.0,
+      "evpRawScore": 11.0,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.0,
+          "avgBldgDmg": 0.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.0,
+          "avgBldgDmg": 0.0
+        }
+      },
+      "evpEmpireIndex": 3.9
+    },
+    {
+      "faction": "OA_RK_Faction",
+      "pid": "oark.ratkinfaction.oberoniaaurea",
+      "modName": "[OA]Ratkin Faction: Oberonia aurea",
+      "matches": 4,
+      "breachRate": 0.0,
+      "avgDefLoss": 0.0,
+      "avgInstakills": 0.0,
+      "avgBldgDmg": 0.0,
+      "avgTicks": 0.0,
+      "evpToxicity": 0.0,
+      "evpRawScore": 11.0,
+      "byTier": {
+        "1500": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.0,
+          "avgBldgDmg": 0.0
+        },
+        "10000": {
+          "matches": 2,
+          "breachRate": 0.0,
+          "avgDefLoss": 0.0,
+          "avgBldgDmg": 0.0
+        }
+      },
+      "evpEmpireIndex": 3.9
+    }
+  ]
+}

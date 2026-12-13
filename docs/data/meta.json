@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "v1",
+  "generatedUtc": "2026-12-13T06:19:49.958269+00:00",
+  "anchorFaction": "Empire",
+  "anchorElo": 1000,
+  "scoringMethod": "Regularized Bradley-Terry MLE (0.5 virtual draws vs Empire=1000), strict 1500/5500/10000 tier pool isolation",
+  "outboxDirs": [
+    "C:\\Users\\Zyszhao\\AppData\\LocalLow\\Ludeon Studios\\RimWorld by Ludeon Studios\\RimBench\\outbox\\full86_prescan",
+    "C:\\Users\\Zyszhao\\AppData\\LocalLow\\Ludeon Studios\\RimWorld by Ludeon Studios\\RimBench\\outbox\\full86_range_all",
+    "C:\\Users\\Zyszhao\\AppData\\LocalLow\\Ludeon Studios\\RimWorld by Ludeon Studios\\RimBench\\outbox\\full86_range_legendary_deep",
+    "C:\\Users\\Zyszhao\\AppData\\LocalLow\\Ludeon Studios\\RimWorld by Ludeon Studios\\RimBench\\outbox\\full86_arena_1500",
+    "C:\\Users\\Zyszhao\\AppData\\LocalLow\\Ludeon Studios\\RimWorld by Ludeon Studios\\RimBench\\outbox\\full86_arena_4000",
+    "C:\\Users\\Zyszhao\\AppData\\LocalLow\\Ludeon Studios\\RimWorld by Ludeon Studios\\RimBench\\outbox\\full86_arena_10000"
+  ],
+  "counts": {
+    "rangeRows": 20608,
+    "arenaMatches": 4182,
+    "evpMatches": 280,
+    "primaryFactions": 47,
+    "secondaryFactions": 23,
+    "staticPrimaryWeapons": 1181,
+    "staticMechTurretWeapons": 226
+  },
+  "fidelity": {
+    "Passed": false,
+    "MaxAcceptableDriftPercent": 2,
+    "MaxObservedDriftPercent": 77.77778,
+    "MaxTimingDriftPercent": 14.28572,
+    "MeanDamageDriftPercent": 35.28125,
+    "FallbackToNormalRecommended": true,
+    "Summary": "DRIFT WARNING: Timing drift 14.29% (thr 2.00%), mean damage drift 35.28% (thr 5.00%)!",
+    "Pairs": [
+      {
+        "CaseName": "Range:Gun_AssaultRifle#1",
+        "Seed": 20261309,
+        "Normal1xTicks": 900,
+        "FastStepTicks": 900,
+        "Normal1xShots": 15,
+        "FastStepShots": 15,
+        "Normal1xDamage": 50,
+        "FastStepDamage": 56,
+        "Normal1xDowns": 0,
+        "FastStepDowns": 0,
+        "DamageDriftPercent": 10.71429,
+        "ShotsDriftPercent": 0,
+        "TickDriftPercent": 0,
+        "ExactDeterministicMatch": false
+      },
+      {
+        "CaseName": "Range:Gun_AssaultRifle#2",
+        "Seed": 20261326,
+        "Normal1xTicks": 900,
+        "FastStepTicks": 900,
+        "Normal1xShots": 15,
+        "FastStepShots": 15,
+        "Normal1xDamage": 5,
+        "FastStepDamage": 17,
+        "Normal1xDowns": 0,
+        "FastStepDowns": 0,
+        "DamageDriftPercent": 70.58823,
+        "ShotsDriftPercent": 0,
+        "TickDriftPercent": 0,
+        "ExactDeterministicMatch": false
+      },
+      {
+        "CaseName": "Range:Gun_AssaultRifle#3",
+        "Seed": 20261346,
+        "Normal1xTicks": 900,
+        "FastStepTicks": 900,
+        "Normal1xShots": 15,
+        "FastStepShots": 15,
+        "Normal1xDamage": 27,
+        "FastStepDamage": 6,
+        "Normal1xDowns": 0,
+        "FastStepDowns": 0,
+        "DamageDriftPercent": 77.77778,
+        "ShotsDriftPercent": 0,
+        "TickDriftPercent": 0,
+        "ExactDeterministicMatch": false
+      },
+      {
+        "CaseName": "Range:Rukaya_LaserRifle[ActiveMatter]",
+        "Seed": 20261410,
+        "Normal1xTicks": 900,
+        "FastStepTicks": 900,
+        "Normal1xShots": 28,
+        "FastStepShots": 24,
+        "Normal1xDamage": 431.08,
+        "FastStepDamage": 387.64,
+        "Normal1xDowns": 2,
+        "FastStepDowns": 2,
+        "DamageDriftPercent": 10.07702,
+        "ShotsDriftPercent": 14.28572,
+        "TickDriftPercent": 0,
+        "ExactDeterministicMatch": false
+      },
+      {
+        "CaseName": "Arena:Pirate@1500",
+        "Seed": 20261511,
+        "Normal1xTicks": 2400,
+        "FastStepTicks": 2400,
+        "Normal1xShots": 24,
+        "FastStepShots": 24,
+        "Normal1xDamage": 1154.434,
+        "FastStepDamage": 1070.75,
+        "Normal1xDowns": 9,
+        "FastStepDowns": 7,
+        "DamageDriftPercent": 7.248929,
+        "ShotsDriftPercent": 0,
+        "TickDriftPercent": 0,
+        "ExactDeterministicMatch": false
+      }
+    ]
+  },
+  "medians": {
+    "combatPower": 130.3,
+    "weaponBaseDps": 4.2,
+    "weaponP75BaseDps": 5.77
+  }
+}

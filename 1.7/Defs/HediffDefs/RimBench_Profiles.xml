@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- RimBench 评测工况 Hediff：仅在隔离测试中施加到受测射手，精确复现 RimWorld 实战四档构筑 -->
+
+  <!-- 工况 1：白板（AimingDelayFactor=1.0，无额外加成） -->
+  <HediffDef>
+    <defName>RimBench_Profile_Baseline</defName>
+    <label>benchmark profile: baseline</label>
+    <description>Standard unbuffed benchmark shooter profile.</description>
+    <hediffClass>HediffWithComps</hediffClass>
+    <isBad>false</isBad>
+    <stages>
+      <li>
+        <becomeVisible>false</becomeVisible>
+      </li>
+    </stages>
+  </HediffDef>
+
+  <!-- 工况 2：枪手专家（-50% 瞄准，+7 射击精度；对齐原版 Precepts_Role Shooting Specialist） -->
+  <HediffDef>
+    <defName>RimBench_Profile_GunSpecialist</defName>
+    <label>benchmark profile: gun specialist (-50% aim)</label>
+    <description>Simulates Ideology Shooting Specialist (-50% aiming delay, +7 shooting accuracy).</description>
+    <hediffClass>HediffWithComps</hediffClass>
+    <isBad>false</isBad>
+    <stages>
+      <li>
+        <becomeVisible>false</becomeVisible>
+        <statOffsets>
+          <AimingDelayFactor>-0.50</AimingDelayFactor>
+          <ShootingAccuracyPawn>7</ShootingAccuracyPawn>
+        </statOffsets>
+      </li>
+    </stages>
+  </HediffDef>
+
+  <!-- 工况 3：极速构筑（-99% 瞄准：射击专家 -50% + 触发狂 -50%，净精度 +2，对齐 StatDef minValue=0.01） -->
+  <HediffDef>
+    <defName>RimBench_Profile_HyperSpeed</defName>
+    <label>benchmark profile: hyper-speed (-99% aim)</label>
+    <description>Simulates Shooting Specialist + Trigger-Happy (-99% aiming delay clamped to 0.01, net +2 shooting accuracy).</description>
+    <hediffClass>HediffWithComps</hediffClass>
+    <isBad>false</isBad>
+    <stages>
+      <li>
+        <becomeVisible>false</becomeVisible>
+        <statOffsets>
+          <AimingDelayFactor>-0.99</AimingDelayFactor>
+          <ShootingAccuracyPawn>2</ShootingAccuracyPawn>
+        </statOffsets>
+      </li>
+    </stages>
+  </HediffDef>
+
+  <!-- 工况 4：极速夜战（-99% 瞄准 + 暗黑战斗 +0.25 加法命中，在暗室/夜间触发原版 DarknessCombatUtility） -->
+  <HediffDef>
+    <defName>RimBench_Profile_HyperSpeedDark</defName>
+    <label>benchmark profile: hyper-speed darkness combat</label>
+    <description>Simulates Shooting Specialist + Trigger-Happy + Darkness Combat Preferred (+0.25 dark accuracy offset before bodySize).</description>
+    <hediffClass>HediffWithComps</hediffClass>
+    <isBad>false</isBad>
+    <stages>
+      <li>
+        <becomeVisible>false</becomeVisible>
+        <statOffsets>
+          <AimingDelayFactor>-0.99</AimingDelayFactor>
+          <ShootingAccuracyPawn>2</ShootingAccuracyPawn>
+          <ShootingAccuracyOutdoorsDarkOffset MayRequire="Ludeon.RimWorld.Ideology">0.25</ShootingAccuracyOutdoorsDarkOffset>
+          <ShootingAccuracyIndoorsDarkOffset MayRequire="Ludeon.RimWorld.Ideology">0.25</ShootingAccuracyIndoorsDarkOffset>
+        </statOffsets>
+      </li>
+    </stages>
+  </HediffDef>
+</Defs>
