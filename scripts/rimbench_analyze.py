@@ -112,10 +112,17 @@ def load_zh_definjected_labels():
     """Best-effort scan of ChineseSimplified DefInjected XMLs (for Vanilla/DLC/Mods) to fill any non-CJK labels."""
     out = {"FactionDef": {}, "ThingDef": {}, "PawnKindDef": {}}
     mods_cfg = os.path.expandvars(r"%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Config\ModsConfig.xml")
+    script_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    in_mod = os.path.isfile(os.path.join(script_parent, "About", "About.xml"))
+    cand_rw = os.path.dirname(os.path.dirname(script_parent)) if (in_mod and os.path.basename(os.path.dirname(script_parent)).lower() == "mods") else ""
+    rw_dir = cand_rw if (cand_rw and (os.path.isfile(os.path.join(cand_rw, "RimWorld.exe")) or os.path.isfile(os.path.join(cand_rw, "RimWorldWin64.exe")))) else r"e:\SteamLibrary\steamapps\common\RimWorld"
+    steamapps = os.path.dirname(os.path.dirname(rw_dir))
+    cand_ws = os.path.join(steamapps, "workshop", "content", "294100")
+    ws_dir = cand_ws if os.path.isdir(cand_ws) else r"e:\SteamLibrary\steamapps\workshop\content\294100"
     search_roots = [
-        r"e:\SteamLibrary\steamapps\common\RimWorld\Data",
-        r"e:\SteamLibrary\steamapps\common\RimWorld\Mods",
-        r"e:\SteamLibrary\steamapps\workshop\content\294100",
+        os.path.join(rw_dir, "Data"),
+        os.path.join(rw_dir, "Mods"),
+        ws_dir,
     ]
     if not os.path.isfile(mods_cfg):
         return out
@@ -1254,7 +1261,29 @@ def reverse_solve_anomalies(static_map, range_rows, pk_summary, fidelity_rep, fa
     return anomalies
 
 
-def export_decoupled_jsons(report_dir, outbox_dirs, fidelity, bt_bundle, mod_scores, static_data, mech_turret_data, range_rows, arena_matches):
+def load_mod_lock_meta(outbox_dirs):
+    best = None
+    for d in outbox_dirs:
+        if not os.path.isdir(d):
+            continue
+        ml = read_json(os.path.join(d, "mod_lock.json"))
+        if not ml or not ml.get("lockedAtLocal"):
+            continue
+        if best is None or (ml.get("lockedAtUtc") or "") > (best.get("lockedAtUtc") or ""):
+            best = ml
+    if best is None:
+        return None
+    return {
+        "lockedAtLocal": best.get("lockedAtLocal"),
+        "lockedAtUtc": best.get("lockedAtUtc"),
+        "lockTag": best.get("lockTag"),
+        "lockShortHash": best.get("lockShortHash"),
+        "activeModCount": best.get("activeModCount"),
+        "machine": best.get("machine"),
+    }
+
+
+def export_decoupled_jsons(report_dir, outbox_dirs, fidelity, bt_bundle, mod_scores, static_data, mech_turret_data, range_rows, arena_matches, mod_lock_meta=None):
     data_dir = os.path.join(report_dir, "data")
     os.makedirs(data_dir, exist_ok=True)
 
@@ -1265,6 +1294,7 @@ def export_decoupled_jsons(report_dir, outbox_dirs, fidelity, bt_bundle, mod_sco
         "anchorElo": 1000,
         "scoringMethod": "Regularized Bradley-Terry MLE (0.5 virtual draws vs Empire=1000), strict 1500/5500/10000 tier pool isolation",
         "outboxDirs": outbox_dirs,
+        "modLock": mod_lock_meta,
         "counts": {
             "rangeRows": len(range_rows),
             "arenaMatches": sum(1 for m in arena_matches if m.get("mode", "Arena") == "Arena"),
@@ -1316,25 +1346,52 @@ def export_decoupled_jsons(report_dir, outbox_dirs, fidelity, bt_bundle, mod_sco
 
     static_map = {w["defName"]: w for w in static_data.get("weapons", [])}
     weapons_out = []
-    for (dn, mode), live_metrics in live_by_w.items():
-        st = static_map.get(dn, {})
-        weapons_out.append({
-            "defName": dn,
-            "mode": mode,
-            "pid": st.get("pid", ""),
-            "modName": st.get("modName", ""),
-            "label": st.get("label", dn),
-            "isMelee": st.get("isMelee", False),
-            "range": st.get("range", 0),
-            "silverCostEst": st.get("silverCostEst", 0),
-            "techTier": st.get("techTier", ""),
-            "static": {
-                "p1_realCata": st.get("p1_realCata"),
-                "p4_darkCentSingle": st.get("p4_darkCentSingle"),
-                "leg_fixed30_s20": (st.get("legendary") or {}).get("fixed30_s20"),
-            } if st else None,
-            "live": live_metrics,
-        })
+    if live_by_w:
+        for (dn, mode), live_metrics in live_by_w.items():
+            st = static_map.get(dn, {})
+            weapons_out.append({
+                "defName": dn,
+                "mode": mode,
+                "pid": st.get("pid", ""),
+                "modName": st.get("modName", ""),
+                "label": st.get("label", dn),
+                "isMelee": st.get("isMelee", False),
+                "range": st.get("range", 0),
+                "silverCostEst": st.get("silverCostEst", 0),
+                "techTier": st.get("techTier", ""),
+                "static": {
+                    "p1_realCata": st.get("p1_realCata"),
+                    "p4_darkCentSingle": st.get("p4_darkCentSingle"),
+                    "leg_fixed30_s20": (st.get("legendary") or {}).get("fixed30_s20"),
+                } if st else None,
+                "live": live_metrics,
+            })
+    elif static_map:
+        for dn, st in static_map.items():
+            lg = st.get("legendary") or {}
+            weapons_out.append({
+                "defName": dn,
+                "mode": "Static",
+                "pid": st.get("pid", ""),
+                "modName": st.get("modName", ""),
+                "label": st.get("label", dn),
+                "isMelee": st.get("isMelee", False),
+                "range": st.get("range", 0),
+                "silverCostEst": st.get("silverCostEst", 0),
+                "techTier": st.get("techTier", ""),
+                "static": {
+                    "p1_realCata": st.get("p1_realCata"),
+                    "p4_darkCentSingle": st.get("p4_darkCentSingle"),
+                    "p4_darkCentWithStray": st.get("p4_darkCentWithStray"),
+                    "leg_p1_realCata": lg.get("p1_realCata"),
+                    "leg_p4_darkCentSingle": lg.get("p4_darkCentSingle"),
+                    "leg_fixed30_s20": lg.get("fixed30_s20"),
+                    "leg_fixed30_s20_hyper": lg.get("fixed30_s20_hyper"),
+                    "leg_fixed35_s20": lg.get("fixed35_s20"),
+                    "leg_fixed35_s20_hyper": lg.get("fixed35_s20_hyper"),
+                },
+                "live": None,
+            })
     with open(os.path.join(data_dir, "weapons.json"), "w", encoding="utf-8") as f:
         json.dump({
             "primaryWeapons": weapons_out,
@@ -1860,6 +1917,60 @@ def build_weapon_tabs_payload(range_rows, static_map, wep_labels, mod_names, wea
         return best
 
     t_base, t_dark, t_f30, t_f35, t_kb = [], [], [], [], []
+    if not grouped and static_map:
+        for dn, st in static_map.items():
+            pid = (st.get("pid") or "unknown").lower()
+            mname = st.get("modName") or mod_names.get(pid, pid)
+            lbl = wep_labels.get(dn) or st.get("label") or dn
+            rng = float(st.get("range", 0) or 0)
+            cost = float(st.get("silverCostEst", 0) or 0)
+            tech = st.get("techTier", "")
+            search_txt = f"{dn} {lbl} Static {mname} {pid}".lower()
+            p1 = round(float(st.get("p1_realCata", 0.0) or 0.0), 2)
+            p4 = round(float(st.get("p4_darkCentSingle", 0.0) or 0.0), 2)
+            t_base.append({
+                "defName": dn, "label": lbl, "mode": "Static", "pid": pid, "modName": mname, "search": search_txt,
+                "dps": p1, "theo": p1, "eta": None,
+                "hitRate": None, "vitalRate": None,
+                "dmg3s": round(float(st.get("early3sDmgCata", 0.0) or 0.0), 1),
+                "volley": round(float(st.get("volleyAlphaCata", 0.0) or 0.0), 1),
+                "cyc": round(float(st.get("cycleBase", 0.0) or 0.0), 2),
+                "range": round(rng, 1), "cost": round(cost, 0), "techTier": tech,
+            })
+            t_dark.append({
+                "defName": dn, "label": lbl, "mode": "Static", "pid": pid, "modName": mname, "search": search_txt,
+                "dps": p4,
+                "swarmDps": round(float(st.get("p4_darkCentWithStray", 0.0) or 0.0), 2),
+                "theoDark": p4,
+                "ratio": round(float(st.get("metaInflationRatio", 0.0) or 0.0), 2),
+                "hitRate": round(float(st.get("p4_hitChanceCent", 0.0) or 0.0) * 100, 1),
+                "dmg3s": round(float(st.get("early3sDmgCata", 0.0) or 0.0), 1),
+                "volley": round(float(st.get("volleyAlphaCata", 0.0) or 0.0), 1),
+                "cyc": round(float(st.get("cycleHyper", 0.0) or 0.0), 2),
+                "range": round(rng, 1),
+            })
+            if not st.get("isMelee"):
+                lg = st.get("legendary") or {}
+                t_f30.append({
+                    "defName": dn, "label": lbl, "mode": "Static", "pid": pid, "modName": mname, "search": search_txt,
+                    "dpsBase": round(float(lg.get("fixed30_s20", 0.0) or 0.0), 2),
+                    "dpsHyper": round(float(lg.get("fixed30_s20_hyper", 0.0) or 0.0), 2),
+                    "range": round(rng, 1),
+                    "hitRate": None,
+                    "dmg5s": round(float(lg.get("early5sDmgCata", 0.0) or 0.0), 1),
+                    "volley": round(float(lg.get("volleyAlphaCata", 0.0) or 0.0), 1),
+                    "cost": round(cost, 0),
+                })
+                t_f35.append({
+                    "defName": dn, "label": lbl, "mode": "Static", "pid": pid, "modName": mname, "search": search_txt,
+                    "dpsBase": round(float(lg.get("fixed35_s20", 0.0) or 0.0), 2),
+                    "dpsHyper": round(float(lg.get("fixed35_s20_hyper", 0.0) or 0.0), 2),
+                    "range": round(rng, 1),
+                    "hitRate": None,
+                    "dmg5s": round(float(lg.get("early5sDmgCata", 0.0) or 0.0), 1),
+                    "volley": round(float(lg.get("volleyAlphaCata", 0.0) or 0.0), 1),
+                    "cost": round(cost, 0),
+                })
     for (dn, mode), rows in grouped.items():
         st, pid, mname, lbl = meta_for(dn, rows)
         rng = float(st.get("range", 0) or 0)
@@ -2014,6 +2125,7 @@ def generate_report(outbox_dirs, report_out_dir=None):
     os.makedirs(charts_dir, exist_ok=True)
 
     static_data, mech_turret_data, manifest, fidelity, range_rows, arena_matches, arena_pks = load_merged_outboxes(outbox_dirs)
+    mod_lock_meta = load_mod_lock_meta(outbox_dirs)
     static_map = {w["defName"]: w for w in static_data.get("weapons", [])}
     fac_labels_zh, pk_labels_zh, wep_labels_zh, _, mod_names_zh = build_zh_label_maps(manifest, static_data, range_rows)
 
@@ -2035,7 +2147,7 @@ def generate_report(outbox_dirs, report_out_dir=None):
         wep_labels=wep_labels_zh, mod_names=mod_names_zh,
     )
 
-    export_decoupled_jsons(report_dir, outbox_dirs, fidelity, bt_bundle, mod_scores, static_data, mech_turret_data, range_rows, arena_matches)
+    export_decoupled_jsons(report_dir, outbox_dirs, fidelity, bt_bundle, mod_scores, static_data, mech_turret_data, range_rows, arena_matches, mod_lock_meta=mod_lock_meta)
 
     with open(os.path.join(report_dir, "anomalies.json"), "w", encoding="utf-8") as f:
         json.dump({
@@ -2163,6 +2275,30 @@ def generate_report(outbox_dirs, report_out_dir=None):
         )
 
     faction_anom_rows_html = render_faction_anom_rows(faction_anomalies)
+    has_live_range = len(range_rows) > 0
+    weapon_src_tag = "实测" if has_live_range else "静态理论（本轮未跑实机打靶）"
+    wtab_base_desc = (
+        "工况：Baseline (Aim=1.0, 白天, 普通品质, 10级射术, 目标全身骑士甲, 无掩体)。支持点击表头数值列排序。"
+        if has_live_range else
+        "工况：Baseline (Aim=1.0, 白天, 普通品质, 10级射术, 目标全身骑士甲, 无掩体)｜当前数据为静态理论（本轮未跑实机打靶）。支持点击表头数值列排序。"
+    )
+    wtab_dark_desc = (
+        "工况：HyperSpeedDarkCentipede (-99% 瞄准 + 暗黑战斗 +0.25 命中偏移 + 机械蜈蚣 2.0x 体型 / 72%锐 / 200%火抗)。"
+        if has_live_range else
+        "工况：HyperSpeedDarkCentipede (-99% 瞄准 + 暗黑战斗 +0.25 命中偏移 + 机械蜈蚣 2.0x 体型 / 72%锐 / 200%火抗)｜当前数据为静态理论（本轮未跑实机打靶）。"
+    )
+    wtab_f30_desc = (
+        "工况：R1_Fixed30（30 格固定阵地线，传奇品质 ×1.5，20 级射术，骑士甲）。射程 <30 格无法接敌记 0。"
+        if has_live_range else
+        "工况：R1_Fixed30（30 格固定阵地线，传奇品质 ×1.5，20 级射术，骑士甲）｜当前数据为静态理论（本轮未跑实机打靶）。射程 <30 格无法接敌记 0。"
+    )
+    wtab_f35_desc = (
+        "工况：R1_Fixed35（35 格反速射/反机械族压制线，传奇品质 ×1.5，20 级射术，骑士甲）。射程 <35 格记 0。"
+        if has_live_range else
+        "工况：R1_Fixed35（35 格反速射/反机械族压制线，传奇品质 ×1.5，20 级射术，骑士甲）｜当前数据为静态理论（本轮未跑实机打靶）。射程 <35 格记 0。"
+    )
+    wtab_base_dps_lbl = "实测 DPS" if has_live_range else "静态理论 DPS"
+    wtab_dark_dps_lbl = "单靶实测 DPS" if has_live_range else "单靶静态 DPS"
     weapon_tabs_payload = build_weapon_tabs_payload(range_rows, static_map, wep_labels_zh, mod_names_zh, weapon_anomalies)
     weapon_tabs_json = json.dumps(weapon_tabs_payload, ensure_ascii=False).replace("</", "<\\/")
 
@@ -2193,9 +2329,17 @@ def generate_report(outbox_dirs, report_out_dir=None):
         for pt, _ in tier_defs
     )
 
+    mod_count_val = mod_lock_meta.get("activeModCount") if mod_lock_meta else None
+    mod_count_label = f"{mod_count_val}-Mod" if mod_count_val else "全模组"
+    lock_badge_html = (
+        f"🔒 模组锁定：<code>{html_lib.escape(str(mod_lock_meta.get('lockedAtLocal')))}</code> "
+        f"({mod_lock_meta.get('activeModCount', '?')} Mods · <code>#{html_lib.escape(str(mod_lock_meta.get('lockShortHash') or ''))}</code>)"
+        if mod_lock_meta
+        else "🔓 模组锁定：未记录"
+    )
     html = f"""<!DOCTYPE html><html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>RimBench 86-Mod 三档独立 BT Elo 与武器评测看板</title>
+<title>RimBench {mod_count_label} 三档独立 BT Elo 与武器评测看板</title>
 <script>
 (function() {{
   try {{
@@ -2378,8 +2522,8 @@ th.sortable.active-sort{{color:var(--accent-text);}}
     </label>
   </div>
 </header>
-<h1>RimBench 86-Mod 三档独立 Bradley-Terry Elo 与武器评测看板 (Empire = 1000)</h1>
-<p class="subtitle">合并目录数：<code>{len(outbox_dirs)}</code> ｜ 加速保真：<b>{html_lib.escape(str((fidelity or {}).get('Summary', '未运行')))}</b> ｜ 独立 JSON：<code>data/*.json</code></p>
+<h1>RimBench {mod_count_label} 三档独立 Bradley-Terry Elo 与武器评测看板 (Empire = 1000)</h1>
+<p class="subtitle">合并目录数：<code>{len(outbox_dirs)}</code> ｜ 加速保真：<b>{html_lib.escape(str((fidelity or {}).get('Summary', '未运行')))}</b> ｜ {lock_badge_html} ｜ 独立 JSON：<code>data/*.json</code></p>
 
 <div class="filter-bar">
   <span class="filter-label">模组筛选：</span>
@@ -2442,11 +2586,11 @@ th.sortable.active-sort{{color:var(--accent-text);}}
 
 <section id="view-weapons" class="view-section" style="display:none">
   <div class="grid">
-    <div class="card">{svg_bar_chart("白板工况 · 对骑士装甲实测 DPS 榜", base_board, "DPS", "#38bdf8")}</div>
-    <div class="card">{svg_bar_chart("极速(-99%)+夜战 · 打机械蜈蚣实测 DPS 榜", dark_board, "DPS", "#f97316")}</div>
+    <div class="card">{svg_bar_chart(f"白板工况 · 对骑士装甲{weapon_src_tag} DPS 榜", base_board, "DPS", "#38bdf8")}</div>
+    <div class="card">{svg_bar_chart(f"极速(-99%)+夜战 · 打机械蜈蚣{weapon_src_tag} DPS 榜", dark_board, "DPS", "#f97316")}</div>
   </div>
   <div class="grid">
-    <div class="card">{svg_bar_chart("30格固定阵地线实测 DPS 榜", fixed30_board, "DPS", "#22c55e")}</div>
+    <div class="card">{svg_bar_chart(f"30格固定阵地线{weapon_src_tag} DPS 榜", fixed30_board, "DPS", "#22c55e")}</div>
     <div class="card">{svg_scatter_residual(scatter_pts)}</div>
   </div>
   <h2>武器多模式评测总榜 &amp; 异常清单</h2>
@@ -2492,13 +2636,13 @@ let showAllWeaponRows = false;
 
 const WTAB_META = {{
   baseline_cata: {{
-    desc: '工况：Baseline (Aim=1.0, 白天, 普通品质, 10级射术, 目标全身骑士甲, 无掩体)。支持点击表头数值列排序。',
+    desc: {json.dumps(wtab_base_desc, ensure_ascii=False)},
     defaultSort: 'dps',
     cols: [
       {{ key: 'rank', label: '#' }},
       {{ key: 'weapon', label: '武器 (defName + 中文名)' }},
       {{ key: 'modName', label: '模组' }},
-      {{ key: 'dps', label: '实测 DPS', num: true }},
+      {{ key: 'dps', label: {json.dumps(wtab_base_dps_lbl, ensure_ascii=False)}, num: true }},
       {{ key: 'theo', label: '静态理论', num: true }},
       {{ key: 'eta', label: '兑现率 η', num: true }},
       {{ key: 'hitRate', label: '命中率%', num: true }},
@@ -2511,13 +2655,13 @@ const WTAB_META = {{
     ]
   }},
   dark_centipede: {{
-    desc: '工况：HyperSpeedDarkCentipede (-99% 瞄准 + 暗黑战斗 +0.25 命中偏移 + 机械蜈蚣 2.0x 体型 / 72%锐 / 200%火抗)。',
+    desc: {json.dumps(wtab_dark_desc, ensure_ascii=False)},
     defaultSort: 'dps',
     cols: [
       {{ key: 'rank', label: '#' }},
       {{ key: 'weapon', label: '武器 (defName + 中文名)' }},
       {{ key: 'modName', label: '模组' }},
-      {{ key: 'dps', label: '单靶实测 DPS', num: true }},
+      {{ key: 'dps', label: {json.dumps(wtab_dark_dps_lbl, ensure_ascii=False)}, num: true }},
       {{ key: 'swarmDps', label: '3×3集群流弹 DPS', num: true }},
       {{ key: 'theoDark', label: '静态夜战理论', num: true }},
       {{ key: 'ratio', label: '相比白板膨胀', num: true }},
@@ -2529,7 +2673,7 @@ const WTAB_META = {{
     ]
   }},
   fixed30_leg: {{
-    desc: '工况：R1_Fixed30（30 格固定阵地线，传奇品质 ×1.5，20 级射术，骑士甲）。射程 <30 格无法接敌记 0。',
+    desc: {json.dumps(wtab_f30_desc, ensure_ascii=False)},
     defaultSort: 'dpsHyper',
     cols: [
       {{ key: 'rank', label: '#' }},
@@ -2545,7 +2689,7 @@ const WTAB_META = {{
     ]
   }},
   fixed35_leg: {{
-    desc: '工况：R1_Fixed35（35 格反速射/反机械族压制线，传奇品质 ×1.5，20 级射术，骑士甲）。射程 <35 格记 0。',
+    desc: {json.dumps(wtab_f35_desc, ensure_ascii=False)},
     defaultSort: 'dpsHyper',
     cols: [
       {{ key: 'rank', label: '#' }},
@@ -2926,6 +3070,8 @@ function switchScatter(mode, btn) {{
 
     md = ["# RimBench 实机数值与三档独立 BT Elo 异常解算报告\n"]
     md.append(f"- **合并数据目录**：`{', '.join(outbox_dirs)}`")
+    if mod_lock_meta:
+        md.append(f"- **模组更新时间锁定**：`{mod_lock_meta.get('lockedAtLocal')}`（Tag: `{mod_lock_meta.get('lockTag')}` · `{mod_lock_meta.get('activeModCount')} Mods` · `#{mod_lock_meta.get('lockShortHash')}`）")
     md.append(f"- **实机打靶记录**：`{len(range_rows)}` 条 ｜ **Arena 斗蛐蛐**：`{sum(1 for m in arena_matches if m.get('mode','Arena')=='Arena')}` 局 ｜ **KillboxEvP**：`{sum(1 for m in arena_matches if m.get('mode')=='KillboxEvP')}` 局 ｜ **检出异常**：`{len(anomalies)}` 项\n")
 
     md.append("## 一、先期自检：加速步进（FastStepper）保真度验证\n")

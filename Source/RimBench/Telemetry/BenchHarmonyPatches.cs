@@ -113,6 +113,34 @@ namespace RimBench.Telemetry
         }
     }
 
+    [HarmonyPatch(typeof(GenHostility), nameof(GenHostility.HostileTo), new Type[] { typeof(Thing), typeof(Faction) })]
+    public static class Patch_GenHostility_HostileTo_ThingFaction
+    {
+        public static bool Prefix(Thing t, Faction fac, ref bool __result)
+        {
+            if (BenchTelemetry.AreArenaHostile(t, fac, out bool hostile))
+            {
+                __result = hostile;
+                return false;
+            }
+            return true;
+        }
+    }
+
+    [HarmonyPatch(typeof(FactionUtility), nameof(FactionUtility.HostileTo), new Type[] { typeof(Faction), typeof(Faction) })]
+    public static class Patch_FactionUtility_HostileTo_Factions
+    {
+        public static bool Prefix(Faction fac, Faction other, ref bool __result)
+        {
+            if (BenchTelemetry.AreArenaFactionsHostile(fac, other, out bool hostile))
+            {
+                __result = hostile;
+                return false;
+            }
+            return true;
+        }
+    }
+
     /// <summary>
     /// Suppress storyteller incidents during active benchmark execution so raids/weather don't pollute tests.
     /// </summary>
@@ -211,6 +239,171 @@ namespace RimBench.Telemetry
         public static bool Prefix()
         {
             return !BenchController.IsActive;
+        }
+    }
+
+    /// <summary>
+    /// Prevent GameOver countdown/letters when unattended CLI runs purge starter colonists.
+    /// </summary>
+    [HarmonyPatch(typeof(GameEnder), nameof(GameEnder.CheckOrUpdateGameOver))]
+    public static class Patch_GameEnder_CheckOrUpdateGameOver
+    {
+        public static bool Prefix(GameEnder __instance)
+        {
+            if (BenchController.IsActive)
+            {
+                __instance.gameEnding = false;
+                return false;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Suppress BattleLog/PlayLog/TaleManager growth during active benchmarks so pawns can be discarded cleanly with zero log bloat.
+    /// </summary>
+    [HarmonyPatch(typeof(BattleLog), nameof(BattleLog.Add))]
+    public static class Patch_BattleLog_Add
+    {
+        public static bool Prefix() => !BenchController.IsActive;
+    }
+
+    [HarmonyPatch(typeof(PlayLog), nameof(PlayLog.Add))]
+    public static class Patch_PlayLog_Add
+    {
+        public static bool Prefix() => !BenchController.IsActive;
+    }
+
+    [HarmonyPatch(typeof(TaleManager), nameof(TaleManager.Add))]
+    public static class Patch_TaleManager_Add
+    {
+        public static bool Prefix() => !BenchController.IsActive;
+    }
+
+    /// <summary>
+    /// Suppress wild animal/plant spawning on unattended flattened benchmark maps.
+    /// </summary>
+    [HarmonyPatch(typeof(WildAnimalSpawner), nameof(WildAnimalSpawner.WildAnimalSpawnerTick))]
+    public static class Patch_WildAnimalSpawner_Tick
+    {
+        public static bool Prefix() => !BenchController.IsUnattendedSandbox;
+    }
+
+    [HarmonyPatch(typeof(WildPlantSpawner), nameof(WildPlantSpawner.WildPlantSpawnerTick))]
+    public static class Patch_WildPlantSpawner_Tick
+    {
+        public static bool Prefix() => !BenchController.IsUnattendedSandbox;
+    }
+
+    /// <summary>
+    /// Universal random-incident gate: blocks ALL incidents bypassing Storyteller
+    /// (including RavenRace's FireWatcher-triggered Raven_Incident_AerialFireRelief).
+    /// </summary>
+    [HarmonyPatch(typeof(IncidentWorker), nameof(IncidentWorker.TryExecute))]
+    public static class Patch_IncidentWorker_TryExecute
+    {
+        public static bool Prefix(ref bool __result)
+        {
+            if (BenchController.IsActive)
+            {
+                __result = false;
+                return false;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Blocks direct GameCondition injection (e.g. GameCondition_RavenFireRelief, eclipse, toxic fallout).
+    /// </summary>
+    [HarmonyPatch(typeof(GameConditionManager), nameof(GameConditionManager.RegisterCondition))]
+    public static class Patch_GameConditionManager_RegisterCondition
+    {
+        public static bool Prefix() => !BenchController.IsUnattendedSandbox;
+    }
+
+    /// <summary>
+    /// Blocks FireWatcher observations that trigger vanilla rain-on-fire and third-party aerial fire-relief events.
+    /// </summary>
+    [HarmonyPatch(typeof(FireWatcher), nameof(FireWatcher.FireWatcherTick))]
+    public static class Patch_FireWatcher_Tick
+    {
+        public static bool Prefix() => !BenchController.IsUnattendedSandbox;
+    }
+
+    /// <summary>
+    /// Locks Clear weather permanently during unattended benchmarks.
+    /// </summary>
+    [HarmonyPatch(typeof(WeatherDecider), nameof(WeatherDecider.WeatherDeciderTick))]
+    public static class Patch_WeatherDecider_Tick
+    {
+        public static bool Prefix() => !BenchController.IsUnattendedSandbox;
+    }
+
+    /// <summary>
+    /// Pseudo-headless VFX suppression: skips pure-visual Fleck allocation/ticking without affecting combat math or shaders.
+    /// </summary>
+    [HarmonyPatch(typeof(FleckManager), nameof(FleckManager.CreateFleck))]
+    public static class Patch_FleckManager_CreateFleck
+    {
+        public static bool Prefix() => !BenchController.IsVisualSuppressionActive;
+    }
+
+    /// <summary>
+    /// Exclude Ideology weapon/apparel/meme bias during benchmarks so randomized faction Ideos
+    /// (e.g. Noble RangedLight giving 100x pistol/SMG weight) cannot skew test compositions.
+    /// </summary>
+    [HarmonyPatch(typeof(PawnGenerator), nameof(PawnGenerator.GeneratePawn), new Type[] { typeof(PawnGenerationRequest) })]
+    public static class Patch_PawnGenerator_GeneratePawn_NoIdeo
+    {
+        public static void Prefix(ref PawnGenerationRequest request)
+        {
+            if (BenchController.IsIdeologySuppressed)
+            {
+                request.FixedIdeo = null;
+                request.ForceNoIdeo = true;
+                request.ForceNoIdeoGear = true;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Pawn_IdeoTracker), nameof(Pawn_IdeoTracker.SetIdeo))]
+    public static class Patch_Pawn_IdeoTracker_SetIdeo_NoIdeo
+    {
+        public static void Prefix(ref Ideo ideo)
+        {
+            if (BenchController.IsIdeologySuppressed && ideo != null)
+            {
+                ideo = null;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(PawnWeaponGenerator), "GetWeaponCommonalityFromIdeo")]
+    public static class Patch_PawnWeaponGenerator_GetWeaponCommonalityFromIdeo
+    {
+        public static bool Prefix(ref float __result)
+        {
+            if (BenchController.IsIdeologySuppressed)
+            {
+                __result = 1f;
+                return false;
+            }
+            return true;
+        }
+    }
+
+    [HarmonyPatch(typeof(Ideo), nameof(Ideo.GetDispositionForWeapon))]
+    public static class Patch_Ideo_GetDispositionForWeapon
+    {
+        public static bool Prefix(ref IdeoWeaponDisposition __result)
+        {
+            if (BenchController.IsIdeologySuppressed)
+            {
+                __result = IdeoWeaponDisposition.None;
+                return false;
+            }
+            return true;
         }
     }
 

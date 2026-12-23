@@ -97,10 +97,15 @@ py "scripts\rimbench_cli.py" --preset fidelity --enable-mod
 # 1) 冒烟全链路测试（~1-2 分钟）
 py "scripts\rimbench_cli.py" --preset smoke --enable-mod
 
-# 2) 全量正式基准（先弹窗监控，再后台启动全量跑测）
+# 2) 全量正式基准或 10,000 分单地形单循环（先弹窗监控，再后台启动跑测）
 $shell = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell.exe" }
 Start-Process $shell -ArgumentList @("-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PWD\watch_progress.ps1`"")
-py "scripts\rimbench_cli.py" --preset full --enable-mod
+
+# 推荐：全量 Mod 派系 + 原版三基准 (Pirate/Empire/Mechanoid)，10000pt 单地形 MidCover 单循环（KillboxEvP 默认关闭）
+py "scripts\rimbench_cli.py" --preset arena-10k-rr --enable-mod
+
+# 或：全量多档跑测（如需开启 KillboxEvP，显式加 --include-evp）
+# py "scripts\rimbench_cli.py" --preset full --enable-mod
 ```
 
 ### Step 4：Stage 4 分析生成报告并更新 GitHub Pages（`docs/`）
@@ -130,19 +135,32 @@ Copy-Item "$rep\data\*"         "docs\data\" -Force
 
 ---
 
-## 五、跑测期间模组更新的增量适配规范
+## 五、模组更新时间锁定、防偷更新与月度远期规划
 
-当一轮长耗时测试尚未跑完、部分 Mod 已更新时，按以下规范处理以保证历史快照纯净并避免重复跑 15 小时：
+本套件支持**「只在远端测试机准备开测前统一更新模组，其余时间完全锁定并带明确时间标记」**：
 
-1. **正在跑的轮次保持环境冻结**：切勿在跑测途中覆盖本地/工坊 Mod 文件；待当前轮次结束后封存为干净的 `v1` 历史快照。
-2. **比对变动 Mod 指纹**：对比各启用 Mod 下 `Defs/` 与 `Assemblies/` 的最新修改时间/哈希，区分「局部派系/武器 Mod 更新」还是「全局战斗框架 Mod 更新」。
-3. **三线增量补测（务必使用新的 `--job-id`，避免被 `ResumeFromExistingCsv` 跳过）**：
+1. **开测前锁定更新时间戳与指纹**：
+   ```powershell
+   # 在远端完成本轮模组更新后，写入 BenchData/mod_lock.json 并将 appworkshop_294100.acf 设为只读
+   py "scripts\rimbench_lock.py" lock --tag "remote_20261215" --freeze-acf
+   ```
+   - 会记录 `lockedAtLocal`、8 位总指纹 `lockShortHash`、每个启用 Mod 的 Steam 工坊 `timeupdated` 以及 `Defs/Assemblies/Patches` 内容 SHA-256。
+   - `rimbench_cli.py` 启动前会自动校验 `mod_lock.json`（若发生漂移默认直接中止并列出变动 Mod，可用 `--allow-drift` 或 `--auto-lock` 覆盖），同时将该锁文件随任务复制到 `outbox/<job_id>/mod_lock.json`，并在 `docs/data/meta.json`、`diagnosis.md` 与看板顶部展示 **`🔒 模组锁定时间`** 徽章。
+2. **跑测期间保持环境冻结**：切勿在跑测途中覆盖本地/工坊 Mod 文件；待当前轮次结束后封存为干净的 `v1` 历史快照。
+3. **下一次远端更新前解冻并比对增量**：
+   ```powershell
+   py "scripts\rimbench_lock.py" unfreeze-acf
+   # （在 Steam 更新模组后）查看自上次锁定以来实际变动的模组清单：
+   py "scripts\rimbench_lock.py" diff
+   ```
+4. **三线增量补测（务必使用新的 `--job-id`，避免被 `ResumeFromExistingCsv` 跳过）**：
    - **武器端（Range）**：重跑 `rimbench_static.py` + `rimbench_cli.py --preset range-only --mods <更新的packageId> --job-id incr_range_v2 --skip-analyze`；合并时将新目录排在 `--outboxes` 最前（或按 `weapon_def` 替换旧行）。
    - **派系端（Arena）**：
      - *快速定分（~10–15 分钟）*：使用 `--sched-mode Anchor` 仅对阵分层锚点；
      - *正式精测（~30–60 分钟）*：用 `--factions <更新派系>` 对阵其余未变派系。若需对比加强/削弱幅度，可将增量 CSV 中的派系改名为 `FactionDef@v2` 与旧库全量一起拟合 BT Elo（同尺量化 `ΔElo`）；若仅刷新主榜，则从旧 CSV 剔除涉及更新派系的对局后合并再拟合。
-   - **阵地攻防（KillboxEvP）**：单派系独立测试，仅重跑更新的派系替换旧 `mode == "KillboxEvP"` 行即可。
    - **全局框架类更新**：若更新的是公共战斗/护甲/AI 框架，先重跑 `--preset fidelity` 与原版三基准抽检回归，出现系统性偏移再开启全量重跑。
+5. **远期规划（月度定期自动更新与跑测）**：
+   - 后续将在**每月的特定周数**触发月度自动化维护流程：远端统一解冻并更新订阅模组 → 通过 `rimbench_lock.py diff --json` 自动整理当月更新的模组清单 → 刷新 `mod_lock.json` 锁定本月时间戳与指纹并重新冻结 `appworkshop_294100.acf` → 自动拉起当月基准跑测（如 `--preset arena-10k-rr` 或增量补测）并推送更新 `docs/` 看板。
 
 ---
 

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using RimBench.Adapters;
 using RimWorld;
 using Verse;
+using Verse.AI.Group;
 
 namespace RimBench.Core
 {
@@ -15,24 +17,223 @@ namespace RimBench.Core
         public Map Map { get; }
         public CellRect Bounds { get; }
         public IntVec3 Center => Bounds.CenterCell;
+        public bool PurgePreExistingPawns { get; }
+        public bool FlattenEntireMap { get; }
 
         private readonly List<Thing> spawnedThings = new List<Thing>();
         private readonly List<Pawn> spawnedPawns = new List<Pawn>();
         private readonly List<Thing> perimeterWalls = new List<Thing>();
         private readonly HashSet<int> perimeterWallIds = new HashSet<int>();
+        private readonly HashSet<int> initialWorldPawnIds = new HashSet<int>();
         private bool? currentDarkRoom;
+        private bool mapFlattened;
 
-        public BenchSandbox(Map map, int size = 96)
+        public BenchSandbox(Map map, int size = 96, bool purgePreExistingPawns = false, bool flattenEntireMap = false)
         {
             Map = map;
+            PurgePreExistingPawns = purgePreExistingPawns;
+            FlattenEntireMap = flattenEntireMap && purgePreExistingPawns;
             int half = Math.Min(size / 2, Math.Min(map.Size.x, map.Size.z) / 2 - 4);
             IntVec3 c = map.Center;
             Bounds = new CellRect(c.x - half, c.z - half, half * 2, half * 2);
+
+            if (PurgePreExistingPawns && Find.WorldPawns != null)
+            {
+                var baseline = Find.WorldPawns.AllPawnsAliveOrDead;
+                for (int i = 0; i < baseline.Count; i++)
+                {
+                    if (baseline[i] != null)
+                    {
+                        initialWorldPawnIds.Add(baseline[i].thingIDNumber);
+                    }
+                }
+            }
+        }
+
+        public void FlattenMapToConcreteOnce()
+        {
+            if (!FlattenEntireMap || mapFlattened || Map == null) return;
+
+            bool prevRegionEnabled = Map.regionAndRoomUpdater != null && Map.regionAndRoomUpdater.Enabled;
+            if (Map.regionAndRoomUpdater != null)
+            {
+                Map.regionAndRoomUpdater.Enabled = false;
+            }
+
+            try
+            {
+                Map.fogGrid?.ClearAllFog();
+
+                if (Map.lordManager?.lords != null)
+                {
+                    for (int i = Map.lordManager.lords.Count - 1; i >= 0; i--)
+                    {
+                        Lord l = Map.lordManager.lords[i];
+                        if (l == null) continue;
+                        try { Map.lordManager.RemoveLord(l); } catch { }
+                    }
+                }
+
+                if (Map.listerThings?.AllThings != null)
+                {
+                    var snapshot = new List<Thing>(Map.listerThings.AllThings);
+                    for (int i = snapshot.Count - 1; i >= 0; i--)
+                    {
+                        Thing t = snapshot[i];
+                        if (t == null || t.Destroyed) continue;
+                        if (t is Corpse corpse)
+                        {
+                            Pawn inner = corpse.InnerPawn;
+                            SafeDestroyThing(corpse);
+                            if (inner != null) DiscardBenchPawn(inner);
+                        }
+                        else if (t is Pawn p)
+                        {
+                            DiscardBenchPawn(p);
+                        }
+                        else if (!t.def.destroyable)
+                        {
+                            if (t.Spawned)
+                            {
+                                try { t.DeSpawn(DestroyMode.Vanish); } catch { }
+                            }
+                        }
+                        else
+                        {
+                            SafeDestroyThing(t);
+                        }
+                    }
+                }
+
+                TerrainDef floorDef = TerrainDefOf.Concrete ?? TerrainDefOf.Soil;
+                foreach (IntVec3 cell in Map.AllCells)
+                {
+                    if (Map.roofGrid.RoofAt(cell) != null)
+                    {
+                        Map.roofGrid.SetRoof(cell, null);
+                    }
+                    if (Map.snowGrid != null && Map.snowGrid.GetDepth(cell) > 0f)
+                    {
+                        Map.snowGrid.SetDepth(cell, 0f);
+                    }
+                    if (Map.terrainGrid.TerrainAt(cell) != floorDef)
+                    {
+                        Map.terrainGrid.SetTerrain(cell, floorDef);
+                    }
+                }
+
+                Map.gasGrid?.Debug_ClearAll();
+                Map.roofCollapseBuffer?.Clear();
+                ClearActiveGameConditionsAndWeather();
+                mapFlattened = true;
+            }
+            finally
+            {
+                if (Map.regionAndRoomUpdater != null)
+                {
+                    Map.regionAndRoomUpdater.Enabled = prevRegionEnabled;
+                    Map.regionAndRoomUpdater.RebuildAllRegionsAndRooms();
+                }
+                Map.glowGrid?.GlowGridUpdate_First();
+            }
+
+            Log.Message($"[RimBench] Flattened entire map ({Map.Size.x}x{Map.Size.z}) to Concrete and cleared pre-existing entities.");
+        }
+
+        private void DiscardBenchPawn(Pawn p)
+        {
+            if (p == null) return;
+            if (p.ParentHolder is PawnFlyer flyer)
+            {
+                SafeDestroyThing(flyer);
+            }
+            if (p.Corpse != null && !p.Corpse.Destroyed)
+            {
+                SafeDestroyThing(p.Corpse);
+            }
+            if (!p.Destroyed)
+            {
+                SafeDestroyThing(p);
+            }
+
+            if (PurgePreExistingPawns && !p.Discarded && !initialWorldPawnIds.Contains(p.thingIDNumber) && !PawnUtility.IsFactionLeader(p))
+            {
+                try
+                {
+                    if (Find.WorldPawns != null && Find.WorldPawns.Contains(p))
+                    {
+                        Find.WorldPawns.RemoveAndDiscardPawnViaGC(p);
+                    }
+                    else if (!p.Discarded)
+                    {
+                        p.Discard(silentlyRemoveReferences: true);
+                    }
+                }
+                catch { }
+            }
+        }
+
+        private int PurgeLeakedWorldPawns()
+        {
+            if (!PurgePreExistingPawns || Find.WorldPawns == null) return 0;
+            var snapshot = new List<Pawn>(Find.WorldPawns.AllPawnsAliveOrDead);
+            int evicted = 0;
+            for (int i = snapshot.Count - 1; i >= 0; i--)
+            {
+                Pawn p = snapshot[i];
+                if (p == null || p.Discarded) continue;
+                if (initialWorldPawnIds.Contains(p.thingIDNumber)) continue;
+                if (p.SpawnedOrAnyParentSpawned) continue;
+                if (PawnUtility.IsFactionLeader(p)) continue;
+
+                try
+                {
+                    if (Find.WorldPawns.Contains(p))
+                    {
+                        Find.WorldPawns.RemoveAndDiscardPawnViaGC(p);
+                        evicted++;
+                    }
+                }
+                catch { }
+            }
+            return evicted;
+        }
+
+        public string GetDiagnosticsSummary()
+        {
+            int mapThings = Map?.listerThings?.AllThings?.Count ?? 0;
+            int mapPawns = Map?.mapPawns?.AllPawns?.Count ?? 0;
+            int mapLords = Map?.lordManager?.lords?.Count ?? 0;
+            int worldAlive = Find.WorldPawns?.AllPawnsAlive?.Count ?? 0;
+            int worldDead = Find.WorldPawns?.AllPawnsDead?.Count ?? 0;
+            int battles = Find.BattleLog?.Battles?.Count ?? 0;
+            double managedMb = GC.GetTotalMemory(false) / 1048576.0;
+            return $"mapThings={mapThings}, mapPawns={mapPawns}, mapLords={mapLords}, worldAlive={worldAlive}, worldDead={worldDead}, battles={battles}, managedMB={managedMb:0.0}";
+        }
+
+        public int PurgeNonBenchPawns()
+        {
+            if (!PurgePreExistingPawns || Map?.mapPawns == null) return 0;
+            var snapshot = new List<Pawn>(Map.mapPawns.AllPawnsSpawned);
+            int purged = 0;
+            for (int i = 0; i < snapshot.Count; i++)
+            {
+                Pawn p = snapshot[i];
+                if (p == null || p.Destroyed || spawnedPawns.Contains(p)) continue;
+                DiscardBenchPawn(p);
+                purged++;
+            }
+            if (purged > 0)
+            {
+                Log.Message($"[RimBench] Purged {purged} pre-existing map pawn(s) for clean sandbox.");
+            }
+            return purged;
         }
 
         public void PrepareCleanArea(bool darkRoom = false)
         {
             CleanupSpawned();
+            PurgeNonBenchPawns();
             Map.roofCollapseBuffer?.Clear();
 
             // Force clear weather & stable sky
@@ -65,7 +266,7 @@ namespace RimBench.Core
                     if (t == null || t.Destroyed) continue;
                     if (darkRoom && perimeterWallIds.Contains(t.thingIDNumber)) continue;
                     // Never destroy player's original colonists if running interactively; teleport them outside Bounds
-                    if (t is Pawn p && p.IsColonist && !spawnedPawns.Contains(p))
+                    if (!PurgePreExistingPawns && t is Pawn p && p.IsColonist && !spawnedPawns.Contains(p))
                     {
                         IntVec3 safe = CellFinder.RandomEdgeCell(Map);
                         p.Position = safe;
@@ -160,16 +361,28 @@ namespace RimBench.Core
 
         public void CleanupSpawned()
         {
+            if (PurgePreExistingPawns)
+            {
+                RaidStrategyAdapter.ClearPendingAirSupport(Map);
+            }
+
+            if (PurgePreExistingPawns && Map?.lordManager?.lords != null)
+            {
+                for (int i = Map.lordManager.lords.Count - 1; i >= 0; i--)
+                {
+                    Lord l = Map.lordManager.lords[i];
+                    if (l == null) continue;
+                    try { Map.lordManager.RemoveLord(l); } catch { }
+                }
+            }
+
+            // Clear logs BEFORE discarding pawns so Pawn.Discard scans are O(1) and emit no warnings
+            Find.BattleLog?.Battles?.Clear();
+            Find.PlayLog?.AllEntries?.Clear();
+
             for (int i = spawnedPawns.Count - 1; i >= 0; i--)
             {
-                Pawn p = spawnedPawns[i];
-                if (p == null) continue;
-                // If pawn is currently airborne inside a PawnFlyer, destroy the flyer cleanly too so it won't tick with null pawn
-                if (p.ParentHolder is PawnFlyer flyer)
-                {
-                    SafeDestroyThing(flyer);
-                }
-                SafeDestroyThing(p);
+                DiscardBenchPawn(spawnedPawns[i]);
             }
             spawnedPawns.Clear();
 
@@ -179,20 +392,84 @@ namespace RimBench.Core
             }
             spawnedThings.Clear();
 
-            // Sweep lingering projectiles, flyers, corpses, filth, fires inside bounds
-            foreach (IntVec3 cell in Bounds)
+            if (PurgePreExistingPawns && Map?.listerThings?.AllThings != null)
             {
-                if (!cell.InBounds(Map)) continue;
-                List<Thing> list = cell.GetThingList(Map);
-                for (int i = list.Count - 1; i >= 0; i--)
+                // Full-map sweep in unattended mode: clears stray summons, projectiles, corpses, items, fires, filth everywhere
+                var snapshot = new List<Thing>(Map.listerThings.AllThings);
+                bool keepDarkWalls = currentDarkRoom == true;
+                for (int i = snapshot.Count - 1; i >= 0; i--)
                 {
-                    Thing t = list[i];
+                    Thing t = snapshot[i];
                     if (t == null || t.Destroyed) continue;
-                    if (t is Corpse || t is Projectile || t is PawnFlyer || t is Skyfaller || t is Filth || t is Fire || t.def.category == ThingCategory.Item)
+                    if (keepDarkWalls && perimeterWallIds.Contains(t.thingIDNumber)) continue;
+
+                    if (t is Corpse c)
+                    {
+                        Pawn inner = c.InnerPawn;
+                        SafeDestroyThing(c);
+                        if (inner != null) DiscardBenchPawn(inner);
+                    }
+                    else if (t is Pawn p)
+                    {
+                        DiscardBenchPawn(p);
+                    }
+                    else if (!t.def.destroyable)
+                    {
+                        if (t.Spawned)
+                        {
+                            try { t.DeSpawn(DestroyMode.Vanish); } catch { }
+                        }
+                    }
+                    else
                     {
                         SafeDestroyThing(t);
                     }
                 }
+            }
+            else
+            {
+                // Interactive player save mode: sweep lingering projectiles, flyers, corpses, filth, fires inside bounds only
+                foreach (IntVec3 cell in Bounds)
+                {
+                    if (!cell.InBounds(Map)) continue;
+                    List<Thing> list = cell.GetThingList(Map);
+                    for (int i = list.Count - 1; i >= 0; i--)
+                    {
+                        Thing t = list[i];
+                        if (t == null || t.Destroyed) continue;
+                        if (t is Corpse || t is Projectile || t is PawnFlyer || t is Skyfaller || t is Filth || t is Fire || t.def.category == ThingCategory.Item)
+                        {
+                            SafeDestroyThing(t);
+                        }
+                    }
+                }
+            }
+
+            Map?.gasGrid?.Debug_ClearAll();
+            Map?.roofCollapseBuffer?.Clear();
+
+            if (PurgePreExistingPawns)
+            {
+                ClearActiveGameConditionsAndWeather();
+                PurgeLeakedWorldPawns();
+            }
+        }
+
+        private void ClearActiveGameConditionsAndWeather()
+        {
+            if (Map?.gameConditionManager?.ActiveConditions != null)
+            {
+                var conds = Map.gameConditionManager.ActiveConditions;
+                for (int i = conds.Count - 1; i >= 0; i--)
+                {
+                    try { conds[i]?.End(); } catch { }
+                }
+            }
+            if (Map?.weatherManager != null && Map.weatherManager.curWeather != WeatherDefOf.Clear)
+            {
+                Map.weatherManager.curWeather = WeatherDefOf.Clear;
+                Map.weatherManager.lastWeather = WeatherDefOf.Clear;
+                Map.weatherManager.TransitionTo(WeatherDefOf.Clear);
             }
         }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RimBench.Adapters;
 using RimBench.Core;
 using RimBench.Telemetry;
 using RimWorld;
@@ -132,8 +133,8 @@ namespace RimBench.Scenarios
     public class ArenaTrial : IBenchTrial
     {
         public string TrialId { get; }
-        public string TeamALabel => RaidStrategyA != null ? $"{FactionADef.defName}@{RaidStrategyA.defName}" : FactionADef.defName;
-        public string TeamBLabel => FactionBDef == null ? "PlayerKillbox" : (RaidStrategyB != null ? $"{FactionBDef.defName}@{RaidStrategyB.defName}" : FactionBDef.defName);
+        public string TeamALabel => FormatParticipantLabel(FactionADef.defName, RaidStrategyA, PawnGroupSelectorA);
+        public string TeamBLabel => FactionBDef == null ? "PlayerKillbox" : FormatParticipantLabel(FactionBDef.defName, RaidStrategyB, PawnGroupSelectorB);
         public string DisplayName => $"{Mode}/{Points}pt/{Terrain}/{TeamALabel} vs {TeamBLabel} #{RoundIndex}";
         public bool IsFinished { get; private set; }
         public int ElapsedTicks { get; private set; }
@@ -146,6 +147,8 @@ namespace RimBench.Scenarios
         public readonly FactionDef FactionBDef; // null in KillboxEvP (standard player defenders)
         public readonly RaidStrategyDef RaidStrategyA;
         public readonly RaidStrategyDef RaidStrategyB;
+        public readonly string PawnGroupSelectorA;
+        public readonly string PawnGroupSelectorB;
         public readonly int SquadSpacing;
         public readonly int OpenFieldHalfSep;
         public readonly int MidCoverHalfSep;
@@ -159,10 +162,26 @@ namespace RimBench.Scenarios
         private readonly List<Pawn> teamA = new List<Pawn>();
         private readonly List<Pawn> teamB = new List<Pawn>();
         private readonly List<Lord> activeLords = new List<Lord>();
+        private Faction resolvedFactionA;
+        private Faction resolvedFactionB;
         private float startPtsA;
         private float startPtsB;
 
         public ArenaMatchResult LastMatchResult { get; private set; }
+
+        private static string FormatParticipantLabel(string factionDefName, RaidStrategyDef strategy, string groupSelector)
+        {
+            string lbl = factionDefName ?? "Unknown";
+            if (strategy != null && !string.IsNullOrWhiteSpace(strategy.defName))
+            {
+                lbl += "@" + strategy.defName;
+            }
+            if (!string.IsNullOrWhiteSpace(groupSelector))
+            {
+                lbl += "#" + groupSelector.Trim();
+            }
+            return lbl;
+        }
 
         public ArenaTrial(
             string trialId,
@@ -181,7 +200,9 @@ namespace RimBench.Scenarios
             int squadSpacing = 3,
             int openFieldHalfSep = 28,
             int midCoverHalfSep = 18,
-            bool executeCustomStrategyWorker = true)
+            bool executeCustomStrategyWorker = true,
+            string pawnGroupSelectorA = null,
+            string pawnGroupSelectorB = null)
         {
             TrialId = trialId;
             this.sandbox = sandbox;
@@ -193,6 +214,8 @@ namespace RimBench.Scenarios
             FactionBDef = factionBDef;
             RaidStrategyA = raidStrategyA;
             RaidStrategyB = raidStrategyB;
+            PawnGroupSelectorA = string.IsNullOrWhiteSpace(pawnGroupSelectorA) ? null : pawnGroupSelectorA.Trim();
+            PawnGroupSelectorB = string.IsNullOrWhiteSpace(pawnGroupSelectorB) ? null : pawnGroupSelectorB.Trim();
             SquadSpacing = Math.Max(1, Math.Min(5, squadSpacing));
             OpenFieldHalfSep = openFieldHalfSep;
             MidCoverHalfSep = midCoverHalfSep;
@@ -220,7 +243,119 @@ namespace RimBench.Scenarios
             }
         }
 
-        private List<Pawn> GenerateRaidSquad(Faction faction, int points, RaidStrategyDef explicitStrategy)
+        private static string SummarizeCombatGroup(PawnGroupMaker gm, int index)
+        {
+            if (gm == null) return $"#{index}(null)";
+            var top = gm.options?
+                .Where(o => o?.kind != null)
+                .OrderByDescending(o => o.selectionWeight)
+                .ThenByDescending(o => o.kind.combatPower)
+                .Take(4)
+                .Select(o => $"{o.kind.defName}:{o.selectionWeight:0.#}")
+                .ToList() ?? new List<string>();
+            return $"#{index}(comm={gm.commonality:0.##}, [{string.Join(", ", top)}])";
+        }
+
+        private static PawnGroupMaker ResolveCombatPawnGroupMaker(FactionDef fdef, string selector, out int resolvedIndex)
+        {
+            resolvedIndex = -1;
+            if (fdef?.pawnGroupMakers == null || string.IsNullOrWhiteSpace(selector)) return null;
+            var combatMakers = fdef.pawnGroupMakers
+                .Where(g => g != null && g.kindDef == PawnGroupKindDefOf.Combat)
+                .ToList();
+            if (combatMakers.Count == 0)
+            {
+                Log.Error($"[RimBench] Faction '{fdef.defName}' has no Combat PawnGroupMakers for selector '{selector}'.");
+                return null;
+            }
+
+            string trimmed = selector.Trim();
+            if (trimmed.StartsWith("index:", StringComparison.OrdinalIgnoreCase))
+            {
+                trimmed = trimmed.Substring("index:".Length).Trim();
+            }
+
+            if (int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out int idx))
+            {
+                if (idx >= 0 && idx < combatMakers.Count)
+                {
+                    resolvedIndex = idx;
+                    return combatMakers[idx];
+                }
+                string summary = string.Join("; ", combatMakers.Select((g, i) => SummarizeCombatGroup(g, i)));
+                Log.Error($"[RimBench] Combat PawnGroupMaker index {idx} out of range [0..{combatMakers.Count - 1}] for '{fdef.defName}'. Available: {summary}");
+                return null;
+            }
+
+            var tokens = trimmed
+                .Split(new[] { '+' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => t.Trim())
+                .Where(t => !string.IsNullOrEmpty(t))
+                .ToList();
+            if (tokens.Count == 0) return null;
+
+            List<(PawnGroupMaker gm, int idx, float score)> MatchGroups(bool exact)
+            {
+                var matches = new List<(PawnGroupMaker gm, int idx, float score)>();
+                for (int i = 0; i < combatMakers.Count; i++)
+                {
+                    PawnGroupMaker gm = combatMakers[i];
+                    if (gm.options == null || gm.options.Count == 0) continue;
+
+                    bool allMatched = true;
+                    foreach (string tok in tokens)
+                    {
+                        bool found = gm.options.Any(o =>
+                            o?.kind?.defName != null &&
+                            (exact
+                                ? o.kind.defName.Equals(tok, StringComparison.OrdinalIgnoreCase)
+                                : o.kind.defName.IndexOf(tok, StringComparison.OrdinalIgnoreCase) >= 0));
+                        if (!found)
+                        {
+                            allMatched = false;
+                            break;
+                        }
+                    }
+                    if (!allMatched) continue;
+
+                    float score = 0f;
+                    foreach (PawnGenOption opt in gm.options)
+                    {
+                        string dn = opt?.kind?.defName;
+                        if (dn == null) continue;
+                        bool hit = tokens.Any(tok => exact
+                            ? dn.Equals(tok, StringComparison.OrdinalIgnoreCase)
+                            : dn.IndexOf(tok, StringComparison.OrdinalIgnoreCase) >= 0);
+                        if (hit) score += opt.selectionWeight;
+                    }
+                    matches.Add((gm, i, score));
+                }
+                return matches;
+            }
+
+            var matched = MatchGroups(exact: true);
+            if (matched.Count == 0)
+            {
+                matched = MatchGroups(exact: false);
+            }
+
+            if (matched.Count == 0)
+            {
+                string summary = string.Join("; ", combatMakers.Select((g, i) => SummarizeCombatGroup(g, i)));
+                Log.Error($"[RimBench] No Combat PawnGroupMaker matched selector '{selector}' for '{fdef.defName}'. Available: {summary}");
+                return null;
+            }
+
+            var best = matched
+                .OrderByDescending(m => m.score)
+                .ThenByDescending(m => m.gm.commonality)
+                .ThenBy(m => m.idx)
+                .First();
+            resolvedIndex = best.idx;
+            return best.gm;
+        }
+
+        private List<Pawn> GenerateRaidSquad(Faction faction, int points, RaidStrategyDef explicitStrategy, string groupSelector)
         {
             var parms = new PawnGroupMakerParms
             {
@@ -237,6 +372,41 @@ namespace RimBench.Scenarios
             bool usedNullFallback = false;
             try
             {
+                if (!string.IsNullOrWhiteSpace(groupSelector))
+                {
+                    PawnGroupMaker chosen = ResolveCombatPawnGroupMaker(faction?.def, groupSelector, out int chosenIdx);
+                    if (chosen == null) return list;
+
+                    if (!chosen.CanGenerateFrom(parms) && explicitStrategy == null && parms.raidStrategy != null)
+                    {
+                        parms.raidStrategy = null;
+                        usedNullFallback = true;
+                    }
+
+                    Log.Message($"[RimBench] Using explicit PawnGroupMaker #{chosenIdx} (comm={chosen.commonality}) for {faction?.def?.defName} (selector='{groupSelector}') @ {points}pt.");
+
+                    if (!chosen.CanGenerateFrom(parms))
+                    {
+                        float minPts = 0f;
+                        try { minPts = chosen.MinPointsToGenerateAnything(faction.def, parms); } catch { }
+                        string disallowed = chosen.disallowedStrategies != null
+                            ? string.Join(", ", chosen.disallowedStrategies.Where(s => s != null).Select(s => s.defName))
+                            : "";
+                        Log.Warning($"[RimBench] Explicit PawnGroupMaker #{chosenIdx} cannot generate for '{faction?.def?.defName}' @ {points}pt (minPts={minPts}, maxTotalPoints={chosen.maxTotalPoints}, disallowed=[{disallowed}], strategy={parms.raidStrategy?.defName ?? "null"}).");
+                        if (points < minPts)
+                        {
+                            return list;
+                        }
+                    }
+
+                    list.AddRange(chosen.GeneratePawns(parms, errorOnZeroResults: false));
+                    if (usedNullFallback && list.Count > 0)
+                    {
+                        Log.Message($"[RimBench] Explicit PawnGroupMaker #{chosenIdx} fallback raidStrategy=null succeeded for {faction?.def?.defName} @ {points}pt ({list.Count} pawns).");
+                    }
+                    return list;
+                }
+
                 if (explicitStrategy == null &&
                     faction?.def?.pawnGroupMakers != null && faction.def.pawnGroupMakers.Count > 0 &&
                     !PawnGroupMakerUtility.TryGetRandomPawnGroupMaker(parms, out _, parms.ignoreGroupCommonality))
@@ -265,7 +435,7 @@ namespace RimBench.Scenarios
             }
             catch (Exception ex)
             {
-                Log.Warning($"[RimBench] PawnGroupMaker failed for {faction?.def?.defName} ({parms.raidStrategy?.defName ?? "null"}) @ {points}pt: {ex.Message}");
+                Log.Warning($"[RimBench] PawnGroupMaker failed for {faction?.def?.defName} ({parms.raidStrategy?.defName ?? "null"}, group='{groupSelector ?? "random"}') @ {points}pt: {ex.Message}");
             }
             return list;
         }
@@ -282,6 +452,10 @@ namespace RimBench.Scenarios
             {
                 Pawn p = squad[i];
                 if (p == null) continue;
+                if (BenchController.IsIdeologySuppressed && p.ideo != null && p.Ideo != null)
+                {
+                    p.ideo.SetIdeo(null);
+                }
                 int row = i / cols;
                 int col = i % cols;
                 int stagger = (row % 2 == 1) ? staggerStep : 0;
@@ -292,10 +466,10 @@ namespace RimBench.Scenarios
                 {
                     cell = CellFinder.StandableCellNear(center, sandbox.Map, 12f);
                 }
+                BenchTelemetry.RegisterPawn(p, team);
                 GenSpawn.Spawn(p, cell, sandbox.Map);
                 sandbox.TrackPawn(p);
                 sandbox.StabilizeNeeds(p);
-                BenchTelemetry.RegisterPawn(p, team);
             }
         }
 
@@ -338,6 +512,7 @@ namespace RimBench.Scenarios
                             sandbox.TrackPawn(ep);
                             sandbox.StabilizeNeeds(ep);
                             BenchTelemetry.RegisterPawn(ep, team);
+                            if (ep.Spawned) sandbox.Map.attackTargetsCache?.UpdateTarget(ep);
                         }
                     }
 
@@ -373,13 +548,29 @@ namespace RimBench.Scenarios
                 teamA.Clear();
                 teamB.Clear();
                 activeLords.Clear();
+                resolvedFactionA = null;
+                resolvedFactionB = null;
 
                 if (Mode == "KillboxEvP")
                 {
                     sandbox.BuildKillboxArc(out var defCells, out IntVec3 entrySpawn, out var turretCells);
                     // TeamA = Enemy Raid (subject faction) at specified points
                     Faction fa = ResolveFaction(FactionADef);
-                    teamA.AddRange(GenerateRaidSquad(fa, Points, RaidStrategyA));
+                    Faction fb = Faction.OfPlayer;
+                    resolvedFactionA = fa;
+                    resolvedFactionB = fb;
+                    BenchTelemetry.SetArenaFactions(fa, fb);
+
+                    int ptsA = Points;
+                    object airPlanA = null;
+                    string airSummaryA = null;
+                    if (RaidStrategyA != null && ExecuteCustomStrategyWorker &&
+                        RaidStrategyAdapter.TryPlanAirSupportBudget(RaidStrategyA, fa, Points, out int gpA, out _, out airPlanA, out airSummaryA))
+                    {
+                        ptsA = gpA;
+                    }
+
+                    teamA.AddRange(GenerateRaidSquad(fa, ptsA, RaidStrategyA, PawnGroupSelectorA));
                     SpawnSquadInGrid(teamA, entrySpawn, BenchTeam.TeamA, Math.Min(SquadSpacing, 2), 1);
 
                     // TeamB = Fixed Standard Player Killbox Garrison (scaled by tier: 5 / 8 / 10 Marine + Charge/Assault Rifle + 2 Mini-Turrets)
@@ -392,6 +583,7 @@ namespace RimBench.Scenarios
                             sandbox, defCells[i], rifleDef, "Normal", "Baseline", 10, QualityCategory.Normal, Faction.OfPlayer);
                         BenchPawnFactory.EquipBenchmarkArmor(d, Points >= 5000 ? "Marine" : "Flak");
                         BenchTelemetry.RegisterPawn(d, BenchTeam.TeamB);
+                        sandbox.Map.attackTargetsCache?.UpdateTarget(d);
                         teamB.Add(d);
                     }
                     // Spawn 2 standard Mini-Turrets powered by nearby VanometricPowerCells
@@ -411,21 +603,71 @@ namespace RimBench.Scenarios
                     }
 
                     AttachSquadLord(fa, teamA, entrySpawn, BenchTeam.TeamA, RaidStrategyA);
+                    if (airPlanA != null && RaidStrategyAdapter.TryDispatchAirSupport(sandbox.Map, fa, RaidStrategyA, airPlanA))
+                    {
+                        Log.Message($"[RimBench] AirSupport dispatched for {TeamALabel} in '{TrialId}': {airSummaryA} (groundPts={ptsA}/{Points}).");
+                    }
                 }
                 else
                 {
                     sandbox.BuildSymmetricArena(Terrain, out IntVec3 centerA, out IntVec3 centerB, OpenFieldHalfSep, MidCoverHalfSep);
                     Faction fa = ResolveFaction(FactionADef);
                     Faction fb = ResolveFaction(FactionBDef);
+                    resolvedFactionA = fa;
+                    resolvedFactionB = fb;
+                    BenchTelemetry.SetArenaFactions(fa, fb);
 
-                    teamA.AddRange(GenerateRaidSquad(fa, Points, RaidStrategyA));
-                    teamB.AddRange(GenerateRaidSquad(fb, Points, RaidStrategyB));
+                    int ptsA = Points;
+                    object airPlanA = null;
+                    string airSummaryA = null;
+                    if (RaidStrategyA != null && ExecuteCustomStrategyWorker &&
+                        RaidStrategyAdapter.TryPlanAirSupportBudget(RaidStrategyA, fa, Points, out int gpA, out _, out airPlanA, out airSummaryA))
+                    {
+                        ptsA = gpA;
+                    }
+
+                    int ptsB = Points;
+                    object airPlanB = null;
+                    string airSummaryB = null;
+                    if (RaidStrategyB != null && ExecuteCustomStrategyWorker &&
+                        RaidStrategyAdapter.TryPlanAirSupportBudget(RaidStrategyB, fb, Points, out int gpB, out _, out airPlanB, out airSummaryB))
+                    {
+                        ptsB = gpB;
+                    }
+
+                    teamA.AddRange(GenerateRaidSquad(fa, ptsA, RaidStrategyA, PawnGroupSelectorA));
+                    teamB.AddRange(GenerateRaidSquad(fb, ptsB, RaidStrategyB, PawnGroupSelectorB));
 
                     SpawnSquadInGrid(teamA, centerA, BenchTeam.TeamA, SquadSpacing, -1);
                     SpawnSquadInGrid(teamB, centerB, BenchTeam.TeamB, SquadSpacing, 1);
 
                     AttachSquadLord(fa, teamA, centerA, BenchTeam.TeamA, RaidStrategyA);
                     AttachSquadLord(fb, teamB, centerB, BenchTeam.TeamB, RaidStrategyB);
+
+                    if (airPlanA != null && RaidStrategyAdapter.TryDispatchAirSupport(sandbox.Map, fa, RaidStrategyA, airPlanA))
+                    {
+                        Log.Message($"[RimBench] AirSupport dispatched for {TeamALabel} in '{TrialId}': {airSummaryA} (groundPts={ptsA}/{Points}).");
+                    }
+                    if (airPlanB != null && RaidStrategyAdapter.TryDispatchAirSupport(sandbox.Map, fb, RaidStrategyB, airPlanB))
+                    {
+                        Log.Message($"[RimBench] AirSupport dispatched for {TeamBLabel} in '{TrialId}': {airSummaryB} (groundPts={ptsB}/{Points}).");
+                    }
+                }
+
+                // Refresh AttackTargetsCache for both factions (including neutral-vs-neutral and mirror matches)
+                if (resolvedFactionA != null && resolvedFactionB != null && resolvedFactionA != resolvedFactionB)
+                {
+                    sandbox.Map.attackTargetsCache?.Notify_FactionHostilityChanged(resolvedFactionA, resolvedFactionB);
+                }
+                for (int i = 0; i < teamA.Count; i++)
+                {
+                    Pawn p = teamA[i];
+                    if (p != null && p.Spawned) sandbox.Map.attackTargetsCache?.UpdateTarget(p);
+                }
+                for (int i = 0; i < teamB.Count; i++)
+                {
+                    Pawn p = teamB[i];
+                    if (p != null && p.Spawned) sandbox.Map.attackTargetsCache?.UpdateTarget(p);
                 }
 
                 startPtsA = teamA.Sum(p => p?.kindDef?.combatPower ?? 0f);
@@ -470,10 +712,10 @@ namespace RimBench.Scenarios
                 // In KillboxEvP, keep player defenders actively engaging nearest attacker
                 if (Mode == "KillboxEvP")
                 {
-                    var liveAtk = teamA.Where(IsCombatCapable).ToList();
+                    var liveAtk = teamA.Where(p => IsCombatCapable(p) && p.Spawned && p.Map == sandbox.Map).ToList();
                     foreach (Pawn d in teamB)
                     {
-                        if (!IsCombatCapable(d)) continue;
+                        if (!IsCombatCapable(d) || !d.Spawned || d.Map != sandbox.Map) continue;
                         sandbox.StabilizeNeeds(d);
                         Pawn nearest = liveAtk.OrderBy(a => a.Position.DistanceToSquared(d.Position)).FirstOrDefault();
                         if (nearest != null) BenchPawnFactory.ForceAttackTarget(d, nearest);
@@ -484,27 +726,45 @@ namespace RimBench.Scenarios
                     // Nudge idle arena fighters so matches never stall out of sight range
                     var liveA = teamA.Where(IsCombatCapable).ToList();
                     var liveB = teamB.Where(IsCombatCapable).ToList();
-                    foreach (Pawn p in liveA)
+                    var spawnedA = liveA.Where(p => p.Spawned && p.Map == sandbox.Map).ToList();
+                    var spawnedB = liveB.Where(p => p.Spawned && p.Map == sandbox.Map).ToList();
+
+                    foreach (Pawn p in liveA) sandbox.StabilizeNeeds(p);
+                    foreach (Pawn p in liveB) sandbox.StabilizeNeeds(p);
+
+                    foreach (Pawn p in spawnedA)
                     {
-                        sandbox.StabilizeNeeds(p);
                         if (p.CurJob == null || p.CurJobDef == JobDefOf.Wait || p.CurJobDef == JobDefOf.Wait_Wander)
                         {
-                            Pawn target = liveB.OrderBy(b => b.Position.DistanceToSquared(p.Position)).FirstOrDefault();
-                            if (target != null && p.jobs != null)
+                            Pawn target = spawnedB.OrderBy(b => b.Position.DistanceToSquared(p.Position)).FirstOrDefault();
+                            if (target != null && target.Position.InBounds(p.Map) && p.jobs != null)
                             {
-                                p.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, target.Position));
+                                try
+                                {
+                                    p.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, target.Position));
+                                }
+                                catch (Exception ex)
+                                {
+                                    Log.Warning($"[RimBench] Idle nudge Goto failed for {p.LabelShort}: {ex.Message}");
+                                }
                             }
                         }
                     }
-                    foreach (Pawn p in liveB)
+                    foreach (Pawn p in spawnedB)
                     {
-                        sandbox.StabilizeNeeds(p);
                         if (p.CurJob == null || p.CurJobDef == JobDefOf.Wait || p.CurJobDef == JobDefOf.Wait_Wander)
                         {
-                            Pawn target = liveA.OrderBy(a => a.Position.DistanceToSquared(p.Position)).FirstOrDefault();
-                            if (target != null && p.jobs != null)
+                            Pawn target = spawnedA.OrderBy(a => a.Position.DistanceToSquared(p.Position)).FirstOrDefault();
+                            if (target != null && target.Position.InBounds(p.Map) && p.jobs != null)
                             {
-                                p.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, target.Position));
+                                try
+                                {
+                                    p.jobs.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, target.Position));
+                                }
+                                catch (Exception ex)
+                                {
+                                    Log.Warning($"[RimBench] Idle nudge Goto failed for {p.LabelShort}: {ex.Message}");
+                                }
                             }
                         }
                     }
@@ -520,6 +780,10 @@ namespace RimBench.Scenarios
         public void FinalizeAndRecord()
         {
             BenchTelemetry.EndTrial();
+            if (resolvedFactionA != null && resolvedFactionB != null && resolvedFactionA != resolvedFactionB)
+            {
+                sandbox.Map?.attackTargetsCache?.Notify_FactionHostilityChanged(resolvedFactionA, resolvedFactionB);
+            }
 
             var liveA = teamA.Where(IsCombatCapable).ToList();
             var liveB = teamB.Where(IsCombatCapable).ToList();

@@ -284,35 +284,81 @@ namespace RimBench.Core
 
                 float minPts = float.MaxValue;
                 var pkMap = new Dictionary<string, FactionPawnKindRecord>(StringComparer.OrdinalIgnoreCase);
-                foreach (var gm in combatMakers)
+                var combatGroups = new List<FactionCombatGroupRecord>();
+                for (int gi = 0; gi < combatMakers.Count; gi++)
                 {
+                    var gm = combatMakers[gi];
+                    float gmMinPts = 0f;
                     try
                     {
                         float mp = gm.MinPointsToGenerateAnything(f);
-                        if (mp > 0f && mp < minPts) minPts = mp;
+                        if (mp > 0f)
+                        {
+                            gmMinPts = mp;
+                            if (mp < minPts) minPts = mp;
+                        }
                     }
                     catch { }
-                    if (gm.options == null) continue;
-                    foreach (PawnGenOption opt in gm.options)
+
+                    var grpRec = new FactionCombatGroupRecord
                     {
-                        if (opt?.kind == null) continue;
-                        string pkdn = opt.kind.defName;
-                        if (!pkMap.TryGetValue(pkdn, out var rec))
+                        GroupIndex = gi,
+                        Commonality = gm.commonality,
+                        MinPoints = gmMinPts,
+                        MaxTotalPoints = gm.maxTotalPoints,
+                        DisallowedStrategies = gm.disallowedStrategies?
+                            .Where(s => s != null && !string.IsNullOrEmpty(s.defName))
+                            .Select(s => s.defName)
+                            .ToList() ?? new List<string>()
+                    };
+
+                    if (gm.options != null)
+                    {
+                        var grpOptMap = new Dictionary<string, FactionPawnKindRecord>(StringComparer.OrdinalIgnoreCase);
+                        foreach (PawnGenOption opt in gm.options)
                         {
-                            rec = new FactionPawnKindRecord
+                            if (opt?.kind == null) continue;
+                            string pkdn = opt.kind.defName;
+                            if (!pkMap.TryGetValue(pkdn, out var rec))
                             {
-                                DefName = pkdn,
-                                Label = opt.kind.label ?? pkdn,
-                                CombatPower = opt.kind.combatPower,
-                                Weight = opt.selectionWeight
-                            };
-                            pkMap[pkdn] = rec;
+                                rec = new FactionPawnKindRecord
+                                {
+                                    DefName = pkdn,
+                                    Label = opt.kind.label ?? pkdn,
+                                    CombatPower = opt.kind.combatPower,
+                                    Weight = opt.selectionWeight
+                                };
+                                pkMap[pkdn] = rec;
+                            }
+                            else
+                            {
+                                rec.Weight += opt.selectionWeight;
+                            }
+
+                            if (!grpOptMap.TryGetValue(pkdn, out var grec))
+                            {
+                                grec = new FactionPawnKindRecord
+                                {
+                                    DefName = pkdn,
+                                    Label = opt.kind.label ?? pkdn,
+                                    CombatPower = opt.kind.combatPower,
+                                    Weight = opt.selectionWeight
+                                };
+                                grpOptMap[pkdn] = grec;
+                            }
+                            else
+                            {
+                                grec.Weight += opt.selectionWeight;
+                            }
                         }
-                        else
-                        {
-                            rec.Weight += opt.selectionWeight;
-                        }
+
+                        grpRec.Options = grpOptMap.Values
+                            .OrderByDescending(x => x.Weight)
+                            .ThenByDescending(x => x.CombatPower)
+                            .ToList();
                     }
+
+                    combatGroups.Add(grpRec);
                 }
 
                 manifest.CombatFactions.Add(new FactionCombatRecord
@@ -326,7 +372,8 @@ namespace RimBench.Core
                     PermanentEnemy = f.permanentEnemy,
                     CombatGroupMakerCount = combatMakers.Count,
                     MinPoints = minPts < float.MaxValue ? minPts : 0f,
-                    PawnKinds = pkMap.Values.OrderBy(x => x.CombatPower).ToList()
+                    PawnKinds = pkMap.Values.OrderBy(x => x.CombatPower).ToList(),
+                    CombatGroups = combatGroups
                 });
             }
             manifest.CombatFactions = manifest.CombatFactions
@@ -367,6 +414,17 @@ namespace RimBench.Core
         public int CombatGroupMakerCount { get; set; }
         public float MinPoints { get; set; }
         public List<FactionPawnKindRecord> PawnKinds { get; set; } = new List<FactionPawnKindRecord>();
+        public List<FactionCombatGroupRecord> CombatGroups { get; set; } = new List<FactionCombatGroupRecord>();
+    }
+
+    public class FactionCombatGroupRecord
+    {
+        public int GroupIndex { get; set; }
+        public float Commonality { get; set; }
+        public float MinPoints { get; set; }
+        public float MaxTotalPoints { get; set; }
+        public List<string> DisallowedStrategies { get; set; } = new List<string>();
+        public List<FactionPawnKindRecord> Options { get; set; } = new List<FactionPawnKindRecord>();
     }
 
     public class FactionPawnKindRecord

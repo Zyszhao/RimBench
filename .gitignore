@@ -19,5 +19,6 @@ BenchData/
 # Temporary / OS files
 *.tmp
 *.bak
+*.zip
 .DS_Store
 Thumbs.db

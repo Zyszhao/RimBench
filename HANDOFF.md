@@ -61,15 +61,18 @@ e:\SteamLibrary\steamapps\common\RimWorld\Mods\RimBench\
 **配套全局 Skill 与 Python 工具链**：
 - `C:\Users\Zyszhao\.gemini\config\skills\rimbench\SKILL.md`
 - `C:\Users\Zyszhao\.gemini\config\skills\rimbench\scripts\rimbench_static.py`（Stage 1 四档 + Normal/Legendary 双品质 + 30/35格固定交火线 + 近战 + 造价审计静态快筛，支持 `--mech-turret-out` 单独导出机械族/炮塔/无人机武器 `mech_turret_static.json`）
-- `C:\Users\Zyszhao\.gemini\config\skills\rimbench\scripts\rimbench_cli.py`（无人值守 `-quicktest` 自动拉起 / 热投递 / `--spec-file` / `--preset prescan-only` / `--no-events` / `--resume` CLI）
-- `C:\Users\Zyszhao\.gemini\config\skills\rimbench\scripts\rimbench_analyze.py`（支持多 `--outboxes` 合并、三档点数池严格隔离的正则化 Bradley-Terry Elo（`Empire=1000` ± 95% 置信区间）、独立 KillboxEvP 榜、四象限/抽卡波动/武器×Elo/剪刀石头布克制延伸分析、独立 `report/data/*.json` 静态导出与看板图表生成）
+- `C:\Users\Zyszhao\.gemini\config\skills\rimbench\scripts\rimbench_lock.py`（模组更新时间锁定与漂移校验：`lock` / `verify` / `diff` / `freeze-acf` / `unfreeze-acf`，生成 `BenchData\mod_lock.json` 记录工坊 `timeupdated` 与内容 SHA-256）
+- `C:\Users\Zyszhao\.gemini\config\skills\rimbench\scripts\rimbench_cli.py`（无人值守 `-quicktest` 自动拉起 / 热投递 / `--spec-file` / `--preset prescan-only|arena-10k-rr` / `--raid-strategy` / `--raid-group` / `--include-evp` / `--terrains` / `--modded-plus-baselines` / `--auto-lock` / `--allow-drift` / `--no-events` / `--resume` CLI）
+- `C:\Users\Zyszhao\.gemini\config\skills\rimbench\scripts\rimbench_analyze.py`（支持多 `--outboxes` 合并、三档点数池严格隔离的正则化 Bradley-Terry Elo（`Empire=1000` ± 95% 置信区间）、独立 KillboxEvP 榜、模组锁定时间徽章展示、四象限/抽卡波动/武器×Elo/剪刀石头布克制延伸分析、独立 `report/data/*.json` 静态导出与看板图表生成）
 
 ### 新增核心实机能力（86 Mod 全量升级）
-- `BenchSandbox` 增量地板/屋顶/暗室边界墙缓存（消除 10,000+ 场打靶重复刷新地图开销）；
-- `BenchHarmonyPatches` 补齐 `Verb_ShootBeam.TryCastShot` 射速统计；`BenchTelemetry` 新增前 3s / 5s 启动窗口与首轮爆发伤害遥测；
+- `BenchSandbox` 增量地板/屋顶/暗室边界墙缓存（消除 10,000+ 场打靶重复刷新地图开销）；无人值守模式下启动时默认一次性**整图压平为 Concrete（`FlattenEntireMap=true`）**并清理全图实体、迷雾、积雪、屋顶、气体与残留 `Lord`；每场结束时**销毁并永久丢弃（`RemoveAndDiscardPawnViaGC`）**所有参战 Pawn 及生成期泄漏的亲属世界 Pawn（保留初始基线世界 Pawn 与派系领袖），并全图清扫残留物与清空 `BattleLog`/`PlayLog`；
+- `BenchHarmonyPatches` 补齐 `Verb_ShootBeam.TryCastShot` 射速统计，并在评测期间抑制 `BattleLog.Add` / `PlayLog.Add` / `TaleManager.Add` / `IncidentWorker.TryExecute`（拦截绕过 `Storyteller` 的模组事件，含渡鸦 `Raven_Incident_AerialFireRelief`）以及无人值守模式下的 `WildAnimalSpawnerTick` / `WildPlantSpawnerTick` / `GameConditionManager.RegisterCondition` / `FireWatcherTick` / `WeatherDeciderTick` / `FleckManager.CreateFleck`（伪无头粒子抑制）；`BenchTelemetry` 新增前 3s / 5s 启动窗口与首轮爆发伤害遥测；
+- `BenchController` + `rimbench_cli.py` 新增周期性运行期健康诊断日志（`mapThings`/`mapPawns`/`mapLords`/`worldAlive`/`worldDead`/`battles`/`managedMB`）、每 50 场非阻塞 GC、伪无头角落锁镜头（`SuppressVisualEffects` / `--keep-vfx` / `--window-size WxH`）、**文化影响排除开关（`IgnoreIdeologyEffects=true` 默认开启，`--keep-ideo` 可关闭，拦截 `PawnGenerator.GeneratePawn` / `Pawn_IdeoTracker.SetIdeo` / `PawnWeaponGenerator.GetWeaponCommonalityFromIdeo` / `Ideo.GetDispositionForWeapon` 消除随机文化 `Noble` 100× 刷枪偏差）**，以及 **`MaxTrialsPerSession` / `--session-trials <N>`** 分批自动重启续跑与 **`--no-flatten-map`** 开关（`paused_for_restart` 状态联动 CSV 续跑）；
 - `RangeTrial` 支持 `R1_Fixed30` / `R1_Fixed35` 射程不足零开销秒记 0；
-- `ModMechanicsScanner` 新增全量 `CombatFactions` 与兵种 `PawnKinds` 权重清单导出；
-- `BenchController` 支持 `ResumeFromExistingCsv` 断点续跑、`AllPairs / Anchor` 斗蛐蛐调度、暗室批分组与单 tick 异常隔离，并支持按派系显式指定自定义 `RaidStrategyDef`（`FactionRaidStrategies` / `FactionDef@RaidStrategyDef`）并调用对应 `RaidStrategyWorker.TryGenerateThreats` / `SpawnThreats` / `MakeLords` 实机触发空中支援等特殊策略；
+- `ModMechanicsScanner` 新增全量 `CombatFactions`、`PawnKinds` 权重及逐组 **`CombatGroups`（`GroupIndex` / `Commonality` / `MinPoints` / `MaxTotalPoints` / `DisallowedStrategies` / `Options`）** 袭击序列清单导出；
+- `BenchTelemetry` + `BenchHarmonyPatches` 补齐 `GenHostility.HostileTo(Thing, Faction)` 与 `FactionUtility.HostileTo(Faction, Faction)` 作用域敌对补丁，并配合 `ArenaTrial` 的 spawn 前注册与 `AttackTargetsCache` 刷新/回清，彻底修复**中立 vs 中立不索敌发呆**与**镜像战**问题（且不篡改全局外交或触发同阵营友伤判定）；
+- `BenchController` + `ArenaTrial` 支持 `ResumeFromExistingCsv` 断点续跑、`AllPairs / Anchor` 斗蛐蛐调度、暗室批分组与单 tick 异常隔离；支持显式 `RaidStrategyDef`（`FactionRaidStrategies` / `FactionDef@RaidStrategyDef`）以及**指定 `Combat` `PawnGroupMaker` 袭击序列（`FactionPawnGroups` / `--raid-group Faction=Selector` / 内联 `FactionDef#Selector`，支持 0 基序号如 `#2` 或 `index:2`，以及 `+` 组合兵种名如 `#Kiiro_SCS`、`#A+B`；可与 `@RaidStrategyDef` 任意顺序组合）**；
 - `ArenaTrial` 默认采用 **3 格交错散兵阵型（`SquadSpawnSpacing=3`）** 及 **OpenField 56 格 / MidCover 36 格** 初始间距，避免 1×1 贴身方块导致 AOE 武器收益虚高。
 
 **运行期数据目录**：
@@ -96,14 +99,31 @@ py "C:\Users\Zyszhao\.gemini\config\skills\rimbench\scripts\rimbench_cli.py" --p
 ```
 - 会自动启用 `zyszhao.rimbench`（自动备份原 `ModsConfig.xml`）、以静音模式拉起 `RimWorld.exe -quicktest -rimbench-job=... -rimbench-mute`（不修改玩家 `Prefs.xml` 音量配置；如需保留声音可加 `--no-mute`）、在逐 tick 确定性 RNG 隔离下对照跑 1x 与 FastStepper、写出 `fidelity_check.json` 后自动退出并生成报告。
 
-### 4. 第三步：冒烟全链路测试（~1–2 分钟）或全量基准测试
+### 4. **10,000 分全量 Mod 派系 + 原版三基准单地形单循环（推荐常规赛制）**
+```powershell
+# 1) 远端更新模组后先锁定更新时间并冻结 Steam ACF（防止中途自动更新）
+py "scripts\rimbench_lock.py" lock --tag "remote_20261215" --freeze-acf
+
+# 2) 运行 10,000 分单地形 (MidCover) 单循环（全量第三方 Mod 派系 + Pirate/Empire/Mechanoid；KillboxEvP 默认关闭）
+py "scripts\rimbench_cli.py" --preset arena-10k-rr --enable-mod
+```
+- **其他常规预设**：
 ```powershell
 # 冒烟测试（验证预检 + 加速保真 + 7把典型武器四档打靶/Killbox + 1500点斗蛐蛐 + 图表与反向解算）
 py "C:\Users\Zyszhao\.gemini\config\skills\rimbench\scripts\rimbench_cli.py" --preset smoke --enable-mod
 
-# 全量正式跑测（全部启用模组全武器 + 1500/5500/10000 斗蛐蛐：对原版海盗/帝国/机械族10局，对其他模组5局）
+# 全量正式跑测（全部启用模组全武器 + 1500/5500/10000 斗蛐蛐；KillboxEvP 默认关闭，如需加跑请附带 --include-evp）
 py "C:\Users\Zyszhao\.gemini\config\skills\rimbench\scripts\rimbench_cli.py" --preset full --enable-mod
 ```
+
+> **长测启动规范（强制约定）**：以后凡是长耗时跑测（三档或千局级），一律**生成并拉起独立批处理脚本（如根目录 `run_tri_tier.cmd`）在独立窗口/后台运行**，同时自动拉起 `watch_progress.bat`；**不要让 Agent 在对话中持续轮询监听**。`rimbench_cli.py` 启动 `RimWorldWin64.exe` 时已默认注入 `SteamAppId=294100`、`SteamGameId=294100` 与 `cwd=RIMWORLD_DIR`，避免 Steamworks 重启劫持破坏 `--session-trials` 续跑。
+
+### 5. 远期规划：月度特定周自动更新、整理与跑测
+- **月度维护窗口计划**：每月的特定周数在远端测试机统一执行一次自动化流水线：
+  1. 解除 ACF 冻结（`rimbench_lock.py unfreeze-acf`）并由远端更新模组；
+  2. 运行 `py scripts\rimbench_lock.py diff --json` 自动比对并整理当月实际更新的模组清单（区分局部派系/武器更新与全局战斗框架更新）；
+  3. 重新执行 `py scripts\rimbench_lock.py lock --tag "monthly_YYYYMM_wN" --freeze-acf` 锁定新版更新时间与指纹；
+  4. 自动拉起对应跑测（如 `--preset arena-10k-rr` 或按 `diff` 清单增量补测）并刷新 `docs/` 看板发布。
 
 ---
 

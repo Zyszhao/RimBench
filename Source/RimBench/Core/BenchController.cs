@@ -29,6 +29,9 @@ namespace RimBench.Core
     public static class BenchController
     {
         public static bool IsActive { get; private set; }
+        public static bool IsUnattendedSandbox => IsActive && sandbox != null && sandbox.PurgePreExistingPawns;
+        public static bool IsVisualSuppressionActive => IsUnattendedSandbox && currentSpec != null && currentSpec.SuppressVisualEffects;
+        public static bool IsIdeologySuppressed => IsActive && currentSpec != null && currentSpec.IgnoreIdeologyEffects;
         public static bool UseFastStep { get; private set; } = true;
         public static bool IsDeterministicTickRngActive { get; private set; }
         private static int deterministicBaseSeed;
@@ -81,7 +84,27 @@ namespace RimBench.Core
             }
 
             currentSpec = spec ?? new BenchJobSpec();
-            sandbox = new BenchSandbox(map, 96);
+            bool purgePreExisting = currentSpec.AutoQuit
+                || GenCommandLine.CommandLineArgPassed("quicktest")
+                || GenCommandLine.TryGetCommandLineArg("rimbench-job", out _);
+            bool flattenMap = purgePreExisting && currentSpec.FlattenEntireMap;
+            sandbox = new BenchSandbox(map, 96, purgePreExistingPawns: purgePreExisting, flattenEntireMap: flattenMap);
+            if (flattenMap)
+            {
+                sandbox.FlattenMapToConcreteOnce();
+            }
+            else
+            {
+                sandbox.PurgeNonBenchPawns();
+            }
+            if (IsUnattendedSandbox && currentSpec.SuppressVisualEffects)
+            {
+                try
+                {
+                    Find.CameraDriver?.SetRootPosAndSize(new UnityEngine.Vector3(12f, 0f, 12f), 11f);
+                }
+                catch { }
+            }
             currentOutDir = RimBenchPaths.GetJobOutboxDir(currentSpec.JobId);
             rangeCsvPath = Path.Combine(currentOutDir, "range_results.csv");
             rangeEventsPath = Path.Combine(currentOutDir, "range_events.jsonl");
@@ -137,7 +160,7 @@ namespace RimBench.Core
             }
 
             TotalTrials = trialQueue.Count;
-            Log.Message($"[RimBench] Job '{currentSpec.JobId}' queued {TotalTrials} trials -> {currentOutDir}");
+            Log.Message($"[RimBench] Job '{currentSpec.JobId}' queued {TotalTrials} trials (ignoreIdeo={currentSpec.IgnoreIdeologyEffects}, suppressVfx={currentSpec.SuppressVisualEffects}, flattenMap={flattenMap}) -> {currentOutDir}");
             RimBenchPaths.WriteStatus("running", currentSpec.JobId, "Queued", 0, TotalTrials, $"Queued {TotalTrials} trials");
 
             if (Find.TickManager != null)
@@ -335,9 +358,37 @@ namespace RimBench.Core
             activeTrial = null;
             activeScheduled = null;
             CompletedTrials++;
-            if (CompletedTrials % 150 == 0)
+            if (sandbox != null && (CompletedTrials <= 3 || CompletedTrials % 25 == 0 || trialQueue.Count == 0))
             {
-                GC.Collect(0, GCCollectionMode.Optimized);
+                Log.Message($"[RimBench] Health @ trial {CompletedTrials}/{TotalTrials}: {sandbox.GetDiagnosticsSummary()}");
+            }
+            if (CompletedTrials % 50 == 0)
+            {
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, blocking: false);
+            }
+            if (currentSpec.MaxTrialsPerSession > 0 && CompletedTrials >= currentSpec.MaxTrialsPerSession && trialQueue.Count > 0)
+            {
+                PauseForSessionRestart();
+                return;
+            }
+        }
+
+        private static void PauseForSessionRestart()
+        {
+            IsDeterministicTickRngActive = false;
+            IsActive = false;
+            CurrentPhaseLabel = "PausedForRestart";
+            sandbox?.CleanupSpawned();
+            RimBenchPaths.WriteStatus("paused_for_restart", currentSpec.JobId, "PausedForRestart", CompletedTrials, TotalTrials, currentOutDir);
+            Log.Message($"[RimBench] Reached MaxTrialsPerSession ({currentSpec.MaxTrialsPerSession}); {trialQueue.Count} trial(s) remaining. Exiting cleanly for CLI resume.");
+
+            if (currentSpec.AutoQuit)
+            {
+                Root.Shutdown();
+            }
+            else
+            {
+                BenchAudioMuter.PopJobMute();
             }
         }
 
@@ -695,6 +746,7 @@ namespace RimBench.Core
         {
             public FactionDef Faction;
             public RaidStrategyDef Strategy;
+            public string PawnGroupSelector;
             public string Label;
         }
 
@@ -717,7 +769,19 @@ namespace RimBench.Core
                 }
             }
 
-            ArenaParticipant MakeParticipant(FactionDef fdef, string explicitStratName = null)
+            var groupMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (ar.FactionPawnGroups != null)
+            {
+                foreach (var kv in ar.FactionPawnGroups)
+                {
+                    if (!string.IsNullOrWhiteSpace(kv.Key) && !string.IsNullOrWhiteSpace(kv.Value))
+                    {
+                        groupMap[kv.Key.Trim()] = kv.Value.Trim();
+                    }
+                }
+            }
+
+            ArenaParticipant MakeParticipant(FactionDef fdef, string explicitStratName = null, string explicitGroupSelector = null)
             {
                 if (fdef == null) return null;
                 string stratName = explicitStratName;
@@ -725,6 +789,13 @@ namespace RimBench.Core
                 {
                     strategyMap.TryGetValue(fdef.defName, out stratName);
                 }
+                string groupSel = explicitGroupSelector;
+                if (string.IsNullOrWhiteSpace(groupSel))
+                {
+                    groupMap.TryGetValue(fdef.defName, out groupSel);
+                }
+                groupSel = string.IsNullOrWhiteSpace(groupSel) ? null : groupSel.Trim();
+
                 RaidStrategyDef strat = null;
                 if (!string.IsNullOrWhiteSpace(stratName))
                 {
@@ -734,8 +805,52 @@ namespace RimBench.Core
                         Log.Warning($"[RimBench] Specified RaidStrategyDef '{stratName}' for '{fdef.defName}' not found.");
                     }
                 }
-                string lbl = strat != null ? $"{fdef.defName}@{strat.defName}" : fdef.defName;
-                return new ArenaParticipant { Faction = fdef, Strategy = strat, Label = lbl };
+                string lbl = fdef.defName;
+                if (strat != null) lbl += "@" + strat.defName;
+                if (groupSel != null) lbl += "#" + groupSel;
+                return new ArenaParticipant { Faction = fdef, Strategy = strat, PawnGroupSelector = groupSel, Label = lbl };
+            }
+
+            void ParseParticipantSpec(string raw, out string factionName, out string stratOverride, out string groupOverride)
+            {
+                factionName = raw.Trim();
+                stratOverride = null;
+                groupOverride = null;
+
+                int atIdx = factionName.IndexOf('@');
+                int hashIdx = factionName.IndexOf('#');
+                if (atIdx < 0 && hashIdx < 0) return;
+
+                if (atIdx >= 0 && (hashIdx < 0 || atIdx < hashIdx))
+                {
+                    string afterAt = factionName.Substring(atIdx + 1);
+                    factionName = factionName.Substring(0, atIdx).Trim();
+                    int subHash = afterAt.IndexOf('#');
+                    if (subHash >= 0)
+                    {
+                        stratOverride = afterAt.Substring(0, subHash).Trim();
+                        groupOverride = afterAt.Substring(subHash + 1).Trim();
+                    }
+                    else
+                    {
+                        stratOverride = afterAt.Trim();
+                    }
+                }
+                else
+                {
+                    string afterHash = factionName.Substring(hashIdx + 1);
+                    factionName = factionName.Substring(0, hashIdx).Trim();
+                    int subAt = afterHash.IndexOf('@');
+                    if (subAt >= 0)
+                    {
+                        groupOverride = afterHash.Substring(0, subAt).Trim();
+                        stratOverride = afterHash.Substring(subAt + 1).Trim();
+                    }
+                    else
+                    {
+                        groupOverride = afterHash.Trim();
+                    }
+                }
             }
 
             List<ArenaParticipant> ResolveList(List<string> names)
@@ -746,27 +861,16 @@ namespace RimBench.Core
                 foreach (string raw in names)
                 {
                     if (string.IsNullOrWhiteSpace(raw)) continue;
-                    string fName = raw.Trim();
-                    string stratOverride = null;
-                    int atIdx = fName.IndexOf('@');
-                    if (atIdx > 0)
-                    {
-                        stratOverride = fName.Substring(atIdx + 1).Trim();
-                        fName = fName.Substring(0, atIdx).Trim();
-                    }
+                    ParseParticipantSpec(raw, out string fName, out string stratOverride, out string groupOverride);
                     var match = allCombatFactions.FirstOrDefault(f => f.defName.Equals(fName, StringComparison.OrdinalIgnoreCase));
                     if (match != null)
                     {
-                        var part = MakeParticipant(match, stratOverride);
+                        var part = MakeParticipant(match, stratOverride, groupOverride);
                         if (part != null && seenLbl.Add(part.Label)) res.Add(part);
                     }
                 }
                 return res;
             }
-
-            List<ArenaParticipant> subjects = (ar.SubjectFactions != null && ar.SubjectFactions.Count > 0)
-                ? ResolveList(ar.SubjectFactions)
-                : allCombatFactions.Select(f => MakeParticipant(f)).Where(p => p != null).ToList();
 
             List<ArenaParticipant> vanillaBase = ResolveList(ar.VanillaBaselineFactions);
             List<ArenaParticipant> secondaryList = ResolveList(ar.SecondaryFactions);
@@ -775,6 +879,28 @@ namespace RimBench.Core
                 : vanillaBase;
             var highConfSet = new HashSet<string>(ar.ExtraHighConfidenceFactions ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
             var vanillaSet = new HashSet<string>(vanillaBase.Select(f => f.Faction.defName), StringComparer.OrdinalIgnoreCase);
+
+            List<ArenaParticipant> subjects;
+            if (ar.SubjectFactions != null && ar.SubjectFactions.Count > 0)
+            {
+                subjects = ResolveList(ar.SubjectFactions);
+            }
+            else if (ar.ModdedPlusVanillaBaselinesOnly)
+            {
+                subjects = allCombatFactions
+                    .Where(f =>
+                        f.modContentPack == null ||
+                        string.IsNullOrEmpty(f.modContentPack.PackageId) ||
+                        !f.modContentPack.PackageId.StartsWith("ludeon.rimworld", StringComparison.OrdinalIgnoreCase) ||
+                        vanillaSet.Contains(f.defName))
+                    .Select(f => MakeParticipant(f))
+                    .Where(p => p != null)
+                    .ToList();
+            }
+            else
+            {
+                subjects = allCombatFactions.Select(f => MakeParticipant(f)).Where(p => p != null).ToList();
+            }
 
             var seenPairs = new HashSet<string>();
             int idx = 0;
@@ -800,7 +926,8 @@ namespace RimBench.Core
                             ar.MaxMatchTicks, seed, AppendArenaResult,
                             fa.Strategy, fb.Strategy, ar.SquadSpawnSpacing,
                             ar.OpenFieldHalfSeparation, ar.MidCoverHalfSeparation,
-                            ar.ExecuteCustomRaidStrategyWorker)
+                            ar.ExecuteCustomRaidStrategyWorker,
+                            fa.PawnGroupSelector, fb.PawnGroupSelector)
                     });
                 }
             }
@@ -905,7 +1032,8 @@ namespace RimBench.Core
                                     ar.MaxMatchTicks, seed, AppendArenaResult,
                                     atk.Strategy, null, ar.SquadSpawnSpacing,
                                     ar.OpenFieldHalfSeparation, ar.MidCoverHalfSeparation,
-                                    ar.ExecuteCustomRaidStrategyWorker)
+                                    ar.ExecuteCustomRaidStrategyWorker,
+                                    atk.PawnGroupSelector, null)
                             });
                         }
                     }

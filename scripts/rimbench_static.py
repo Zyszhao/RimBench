@@ -18,10 +18,17 @@ from collections import defaultdict
 
 TARGET_VERSION = "1.7"
 MODS_CONFIG = os.path.expandvars(r"%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Config\ModsConfig.xml")
+_SCRIPT_PARENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_IN_MOD_DIR = os.path.isfile(os.path.join(_SCRIPT_PARENT, "About", "About.xml"))
+_CANDIDATE_RW = os.path.dirname(os.path.dirname(_SCRIPT_PARENT)) if (_IN_MOD_DIR and os.path.basename(os.path.dirname(_SCRIPT_PARENT)).lower() == "mods") else ""
+RIMWORLD_DIR = _CANDIDATE_RW if (_CANDIDATE_RW and (os.path.isfile(os.path.join(_CANDIDATE_RW, "RimWorld.exe")) or os.path.isfile(os.path.join(_CANDIDATE_RW, "RimWorldWin64.exe")))) else r"e:\SteamLibrary\steamapps\common\RimWorld"
+_STEAMAPPS = os.path.dirname(os.path.dirname(RIMWORLD_DIR))
+_CANDIDATE_WS = os.path.join(_STEAMAPPS, "workshop", "content", "294100")
+WORKSHOP_DIR = _CANDIDATE_WS if os.path.isdir(_CANDIDATE_WS) else r"e:\SteamLibrary\steamapps\workshop\content\294100"
 SEARCH_ROOTS = [
-    r"e:\SteamLibrary\steamapps\common\RimWorld\Data",
-    r"e:\SteamLibrary\steamapps\common\RimWorld\Mods",
-    r"e:\SteamLibrary\steamapps\workshop\content\294100",
+    os.path.join(RIMWORLD_DIR, "Data"),
+    os.path.join(RIMWORLD_DIR, "Mods"),
+    WORKSHOP_DIR,
 ]
 
 STANDARD_VERBS = {

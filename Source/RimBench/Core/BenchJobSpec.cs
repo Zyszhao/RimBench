@@ -11,6 +11,10 @@ namespace RimBench.Core
         public bool RunPreMechanicsScan { get; set; } = true;
         public bool RunFidelityCheck { get; set; } = true;
         public bool ResumeFromExistingCsv { get; set; } = true;
+        public bool FlattenEntireMap { get; set; } = true;
+        public int MaxTrialsPerSession { get; set; } = 0;
+        public bool SuppressVisualEffects { get; set; } = true;
+        public bool IgnoreIdeologyEffects { get; set; } = true;
         public FidelityCheckSpec FidelitySpec { get; set; } = new FidelityCheckSpec();
         public RangeSuiteSpec RangeSuite { get; set; } = new RangeSuiteSpec();
         public ArenaSuiteSpec ArenaSuite { get; set; } = new ArenaSuiteSpec();
@@ -86,8 +90,9 @@ namespace RimBench.Core
         public List<string> SubjectFactions { get; set; } = new List<string>();
         /// <summary>Vanilla baseline faction defNames (Pirate, Empire, Mechanoid).</summary>
         public List<string> VanillaBaselineFactions { get; set; } = new List<string> { "Pirate", "Empire", "Mechanoid" };
+        public bool ModdedPlusVanillaBaselinesOnly { get; set; } = false;
         public List<string> CompareFactions { get; set; } = new List<string>();
-        public bool IncludeKillboxEvP { get; set; } = true;
+        public bool IncludeKillboxEvP { get; set; } = false;
         public int KillboxEvPRounds { get; set; } = 3;
         /// <summary>AllPairs, Anchor, or Legacy</summary>
         public string SchedulingMode { get; set; } = "AllPairs";
@@ -100,6 +105,7 @@ namespace RimBench.Core
         public int OpenFieldHalfSeparation { get; set; } = 28;
         public int MidCoverHalfSeparation { get; set; } = 18;
         public Dictionary<string, string> FactionRaidStrategies { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, string> FactionPawnGroups { get; set; } = new Dictionary<string, string>();
         public bool ExecuteCustomRaidStrategyWorker { get; set; } = true;
     }
 }

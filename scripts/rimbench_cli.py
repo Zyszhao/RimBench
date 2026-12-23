@@ -17,14 +17,16 @@ import subprocess
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
-RIMWORLD_DIR = r"e:\SteamLibrary\steamapps\common\RimWorld"
+_SCRIPT_PARENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_IN_MOD_DIR = os.path.isfile(os.path.join(_SCRIPT_PARENT, "About", "About.xml"))
+MOD_ROOT = _SCRIPT_PARENT if _IN_MOD_DIR else r"e:\SteamLibrary\steamapps\common\RimWorld\Mods\RimBench"
+_CANDIDATE_RW = os.path.dirname(os.path.dirname(_SCRIPT_PARENT)) if (_IN_MOD_DIR and os.path.basename(os.path.dirname(_SCRIPT_PARENT)).lower() == "mods") else ""
+RIMWORLD_DIR = _CANDIDATE_RW if (_CANDIDATE_RW and (os.path.isfile(os.path.join(_CANDIDATE_RW, "RimWorld.exe")) or os.path.isfile(os.path.join(_CANDIDATE_RW, "RimWorldWin64.exe")))) else r"e:\SteamLibrary\steamapps\common\RimWorld"
 RIMWORLD_EXE = os.path.join(RIMWORLD_DIR, "RimWorld.exe")
 if not os.path.isfile(RIMWORLD_EXE):
     RIMWORLD_EXE = os.path.join(RIMWORLD_DIR, "RimWorldWin64.exe")
 SAVE_ROOT = os.path.expandvars(r"%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios")
 MODS_CONFIG = os.path.join(SAVE_ROOT, "Config", "ModsConfig.xml")
-_SCRIPT_PARENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MOD_ROOT = _SCRIPT_PARENT if os.path.isfile(os.path.join(_SCRIPT_PARENT, "About", "About.xml")) else r"e:\SteamLibrary\steamapps\common\RimWorld\Mods\RimBench"
 BENCH_ROOT = os.path.join(MOD_ROOT, "BenchData")
 INBOX_DIR = os.path.join(BENCH_ROOT, "inbox")
 OUTBOX_DIR = os.path.join(BENCH_ROOT, "outbox")
@@ -60,6 +62,10 @@ def build_job_spec(args):
         "RunPreMechanicsScan": True,
         "RunFidelityCheck": not args.skip_fidelity,
         "ResumeFromExistingCsv": not args.no_resume,
+        "FlattenEntireMap": not args.no_flatten_map,
+        "MaxTrialsPerSession": max(0, int(args.session_trials or 0)),
+        "SuppressVisualEffects": not args.keep_vfx,
+        "IgnoreIdeologyEffects": not args.keep_ideo,
         "FidelitySpec": {
             "TestWeaponDef": "Gun_AssaultRifle",
             "SecondaryWeaponDef": "Rukaya_LaserRifle",
@@ -91,16 +97,17 @@ def build_job_spec(args):
             "FixedLineSkill": 20
         },
         "ArenaSuite": {
-            "Enabled": args.preset in ("full", "arena-only"),
+            "Enabled": args.preset in ("full", "arena-only", "arena-10k-rr"),
             "PointTiers": args.tiers or [1500, 5500, 10000],
-            "Terrains": ["OpenField", "MidCover"],
+            "Terrains": args.terrains or ["OpenField", "MidCover"],
             "RoundsVsModded": args.rounds_modded,
             "RoundsVsVanillaBaseline": args.rounds_vanilla,
             "MaxMatchTicks": args.max_match_ticks,
             "SubjectFactions": args.factions or [],
             "VanillaBaselineFactions": ["Pirate", "Empire", "Mechanoid"],
+            "ModdedPlusVanillaBaselinesOnly": bool(args.modded_plus_baselines),
             "CompareFactions": args.compare_factions or [],
-            "IncludeKillboxEvP": True,
+            "IncludeKillboxEvP": bool(args.include_evp),
             "KillboxEvPRounds": args.evp_rounds,
             "SchedulingMode": args.sched_mode,
             "SecondaryFactions": [],
@@ -114,6 +121,11 @@ def build_job_spec(args):
             "FactionRaidStrategies": {
                 kv.split("=", 1)[0].strip(): kv.split("=", 1)[1].strip()
                 for kv in (args.raid_strategy or [])
+                if "=" in kv
+            },
+            "FactionPawnGroups": {
+                kv.split("=", 1)[0].strip(): kv.split("=", 1)[1].strip()
+                for kv in (args.raid_group or [])
                 if "=" in kv
             },
             "ExecuteCustomRaidStrategyWorker": not args.no_custom_strategy_worker
@@ -147,13 +159,29 @@ def build_job_spec(args):
         spec["ArenaSuite"]["SubjectFactions"] = ["Rukaya_DrifterAlliance"]
         spec["ArenaSuite"]["VanillaBaselineFactions"] = ["Pirate"]
         spec["ArenaSuite"]["CompareFactions"] = []
-        spec["ArenaSuite"]["IncludeKillboxEvP"] = True
+        spec["ArenaSuite"]["IncludeKillboxEvP"] = bool(args.include_evp)
         spec["ArenaSuite"]["KillboxEvPRounds"] = 1
+    elif args.preset == "arena-10k-rr":
+        spec["RunPreMechanicsScan"] = True
+        spec["RunFidelityCheck"] = False
+        spec["RangeSuite"]["Enabled"] = False
+        spec["ArenaSuite"]["Enabled"] = True
+        spec["ArenaSuite"]["PointTiers"] = args.tiers or [10000]
+        spec["ArenaSuite"]["Terrains"] = args.terrains or ["MidCover"]
+        spec["ArenaSuite"]["SchedulingMode"] = "AllPairs"
+        spec["ArenaSuite"]["ModdedPlusVanillaBaselinesOnly"] = True
+        spec["ArenaSuite"]["SubjectFactions"] = args.factions or []
+        spec["ArenaSuite"]["VanillaBaselineFactions"] = ["Pirate", "Empire", "Mechanoid"]
+        spec["ArenaSuite"]["RoundsVsModded"] = 1
+        spec["ArenaSuite"]["RoundsVsVanillaBaseline"] = 1
+        spec["ArenaSuite"]["RoundsHighConfidenceVsVanilla"] = 1
+        spec["ArenaSuite"]["ExtraHighConfidenceFactions"] = []
+        spec["ArenaSuite"]["IncludeKillboxEvP"] = bool(args.include_evp)
     return spec
 
 def main():
     ap = argparse.ArgumentParser(description="RimBench Unattended CLI / Hot-Inbox Runner")
-    ap.add_argument("--preset", choices=["full", "quick", "fidelity", "prescan-only", "smoke", "range-only", "arena-only"], default="full")
+    ap.add_argument("--preset", choices=["full", "quick", "fidelity", "prescan-only", "smoke", "range-only", "arena-only", "arena-10k-rr"], default="full")
     ap.add_argument("--mode", choices=["cli", "hot", "write-only"], default="cli", help="cli=auto-launch RimWorld -quicktest; hot=drop into inbox; write-only=save JSON only")
     ap.add_argument("--spec-file", default=None, help="Load custom job spec JSON instead of building from flags")
     ap.add_argument("--job-id", default=None)
@@ -164,6 +192,9 @@ def main():
     ap.add_argument("--factions", nargs="*", default=None)
     ap.add_argument("--compare-factions", nargs="*", default=None)
     ap.add_argument("--tiers", nargs="*", type=int, default=None)
+    ap.add_argument("--terrains", nargs="*", default=None, help="Override ArenaSuite Terrains (e.g. MidCover)")
+    ap.add_argument("--modded-plus-baselines", action="store_true", help="Restrict auto SubjectFactions to all third-party mod factions + Pirate/Empire/Mechanoid")
+    ap.add_argument("--include-evp", action="store_true", help="Enable R4-B KillboxEvP breach tests (disabled by default)")
     ap.add_argument("--sched-mode", default="AllPairs", choices=["AllPairs", "Anchor", "Legacy"])
     ap.add_argument("--quality", default="Normal")
     ap.add_argument("--shooter-skill", type=int, default=10)
@@ -178,10 +209,16 @@ def main():
     ap.add_argument("--open-half-sep", type=int, default=28, help="OpenField half-separation from center (default: 28 -> 56 tiles)")
     ap.add_argument("--mid-half-sep", type=int, default=18, help="MidCover half-separation from center (default: 18 -> 36 tiles)")
     ap.add_argument("--raid-strategy", nargs="*", default=None, help="Explicit faction=RaidStrategyDef pairs (e.g. Rukaya_BrokenStarCorps=Rukaya_ImmediateAttackAirSupport)")
+    ap.add_argument("--raid-group", nargs="*", default=None, help="Explicit faction=GroupSelector pairs to lock a Combat PawnGroupMaker (e.g. Kiiro_Faction=2, Kiiro_Faction=Kiiro_SCS, Milira_Faction=Milian_Mechanoid_RookIV+Milian_Mechanoid_BishopII; also supports inline FactionDef#Selector in --factions)")
     ap.add_argument("--no-custom-strategy-worker", action="store_true", help="Do not invoke RaidStrategyWorker MakeLords/SpawnThreats for explicit custom strategies")
     ap.add_argument("--no-events", action="store_true")
     ap.add_argument("--no-fixed-lines", action="store_true")
     ap.add_argument("--no-resume", action="store_true")
+    ap.add_argument("--session-trials", type=int, default=0, help="Auto-restart RimWorld cleanly after N completed trials per session and resume from CSV (0 = unlimited)")
+    ap.add_argument("--no-flatten-map", action="store_true", help="Do not flatten the entire map to Concrete at unattended job start")
+    ap.add_argument("--keep-vfx", action="store_true", help="Keep Fleck visual particles and default camera position instead of pseudo-headless suppression")
+    ap.add_argument("--keep-ideo", action="store_true", help="Keep faction Ideology weapon/apparel/meme effects instead of suppressing them during benchmarks")
+    ap.add_argument("--window-size", default=None, help="Optional RimWorld window size WxH (e.g. 640x480) to minimize rendering overhead")
     ap.add_argument("--skip-fidelity", action="store_true")
     ap.add_argument("--skip-static", action="store_true")
     ap.add_argument("--skip-analyze", action="store_true")
@@ -190,6 +227,9 @@ def main():
     ap.add_argument("--no-mute", action="store_true", help="Do not mute RimWorld audio during benchmark launch")
     ap.add_argument("--enable-mod", action="store_true", help="Automatically add zyszhao.rimbench to ModsConfig.xml if missing")
     ap.add_argument("--data-dir", default=None, help="Override RimBench BenchData root directory (defaults to <ModRoot>/BenchData)")
+    ap.add_argument("--lock-file", default=None, help="Path to mod_lock.json (defaults to <BENCH_ROOT>/mod_lock.json)")
+    ap.add_argument("--auto-lock", action="store_true", help="Create/refresh mod_lock.json before launching")
+    ap.add_argument("--allow-drift", action="store_true", help="Allow running even if active mods drifted from mod_lock.json")
     args = ap.parse_args()
 
     global BENCH_ROOT, INBOX_DIR, OUTBOX_DIR, STATUS_FILE
@@ -207,12 +247,44 @@ def main():
             spec = json.load(f)
         if args.job_id:
             spec["JobId"] = args.job_id
+        if args.session_trials and args.session_trials > 0:
+            spec["MaxTrialsPerSession"] = int(args.session_trials)
+        if args.no_flatten_map:
+            spec["FlattenEntireMap"] = False
+        if args.keep_vfx:
+            spec["SuppressVisualEffects"] = False
+        elif "SuppressVisualEffects" not in spec:
+            spec["SuppressVisualEffects"] = True
+        if args.keep_ideo:
+            spec["IgnoreIdeologyEffects"] = False
+        elif "IgnoreIdeologyEffects" not in spec:
+            spec["IgnoreIdeologyEffects"] = True
     else:
         spec = build_job_spec(args)
 
     job_id = spec["JobId"]
     out_dir = os.path.join(OUTBOX_DIR, job_id)
     os.makedirs(out_dir, exist_ok=True)
+
+    # Mod update-time lock gate
+    import rimbench_lock
+    lock_path = args.lock_file or os.path.join(BENCH_ROOT, "mod_lock.json")
+    if args.auto_lock:
+        snap = rimbench_lock.build_lock_snapshot(tag=job_id)
+        rimbench_lock.save_lock_snapshot(snap, lock_path)
+        print(f"[RimBench CLI] Auto-locked mods @ {snap['lockedAtLocal']} (#{snap['lockShortHash']}) -> {lock_path}")
+    if os.path.isfile(lock_path):
+        ok, report = rimbench_lock.verify_against_lock(lock_path)
+        if not ok:
+            rimbench_lock._print_diff_report(report)
+            if not args.allow_drift:
+                print("[RimBench CLI] ERROR: Active mods drifted from mod_lock.json. Pass --allow-drift or refresh lock with rimbench_lock.py lock.", file=sys.stderr)
+                sys.exit(2)
+            print("[RimBench CLI] WARN: Proceeding despite mod drift (--allow-drift).", file=sys.stderr)
+        else:
+            lm = report["lockMeta"]
+            print(f"[RimBench CLI] Mod lock verified: {lm.get('lockedAtLocal')} (#{lm.get('lockShortHash')}, {lm.get('activeModCount')} mods)")
+        shutil.copy2(lock_path, os.path.join(out_dir, "mod_lock.json"))
 
     if not args.skip_static:
         static_script = os.path.join(os.path.dirname(__file__), "rimbench_static.py")
@@ -249,9 +321,44 @@ def main():
         cmd.append(f"-rimbench-data-dir={BENCH_ROOT}")
     if not args.no_mute:
         cmd.append("-rimbench-mute")
-    print(f"[RimBench CLI] Launching unattended RimWorld (muted={not args.no_mute}): {' '.join(cmd)}")
-    proc = subprocess.run(cmd)
-    print(f"[RimBench CLI] RimWorld exited with code {proc.returncode}. Output dir: {out_dir}")
+    if args.window_size and "x" in args.window_size.lower():
+        w_str, h_str = args.window_size.lower().split("x", 1)
+        if w_str.isdigit() and h_str.isdigit():
+            cmd.extend(["-screen-width", w_str, "-screen-height", h_str])
+
+    launch_env = os.environ.copy()
+    launch_env.setdefault("SteamAppId", "294100")
+    launch_env.setdefault("SteamGameId", "294100")
+
+    session_limit = int(spec.get("MaxTrialsPerSession") or 0)
+    session_idx = 0
+    while True:
+        session_idx += 1
+        tag = f" [session {session_idx}, limit={session_limit}]" if session_limit > 0 else ""
+        print(f"[RimBench CLI] Launching unattended RimWorld{tag} (muted={not args.no_mute}): {' '.join(cmd)}")
+        proc = subprocess.run(cmd, cwd=RIMWORLD_DIR, env=launch_env)
+        print(f"[RimBench CLI] RimWorld exited with code {proc.returncode}. Output dir: {out_dir}")
+        if proc.returncode != 0 or session_limit <= 0:
+            break
+        status_state = ""
+        status_completed = 0
+        try:
+            with open(STATUS_FILE, encoding="utf-8") as sf:
+                st = json.load(sf)
+            status_state = str(st.get("State") or st.get("state") or "")
+            status_completed = int(st.get("CompletedSteps") or st.get("completedSteps") or st.get("CompletedTrials") or st.get("Completed") or 0)
+        except Exception as e:
+            print(f"[RimBench CLI] WARN: Failed to read status.json after exit: {e}", file=sys.stderr)
+            break
+        if status_state != "paused_for_restart":
+            break
+        if status_completed <= 0:
+            print("[RimBench CLI] WARN: paused_for_restart reported with 0 completed trials; stopping to prevent loop.", file=sys.stderr)
+            break
+        spec["ResumeFromExistingCsv"] = True
+        with open(job_path, "w", encoding="utf-8") as f:
+            json.dump(spec, f, ensure_ascii=False, indent=2)
+        print(f"[RimBench CLI] Session {session_idx} completed {status_completed} trial(s); resuming next clean session...")
 
     if not args.skip_analyze:
         analyze_script = os.path.join(os.path.dirname(__file__), "rimbench_analyze.py")

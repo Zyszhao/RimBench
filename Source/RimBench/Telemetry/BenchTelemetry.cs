@@ -85,6 +85,8 @@ namespace RimBench.Telemetry
         public static int TrialStartTick { get; private set; }
 
         private static readonly Dictionary<int, BenchTeam> PawnTeams = new Dictionary<int, BenchTeam>();
+        private static Faction arenaFactionA;
+        private static Faction arenaFactionB;
         private static readonly Dictionary<int, PawnCombatStats> StatsByPawn = new Dictionary<int, PawnCombatStats>();
         private static readonly List<DamageTelemetryEvent> TrialEvents = new List<DamageTelemetryEvent>();
         private static readonly Dictionary<string, float> DamageByDef = new Dictionary<string, float>();
@@ -129,6 +131,8 @@ namespace RimBench.Telemetry
             TrialStartTick = Find.TickManager?.TicksGame ?? 0;
 
             PawnTeams.Clear();
+            arenaFactionA = null;
+            arenaFactionB = null;
             StatsByPawn.Clear();
             TrialEvents.Clear();
             DamageByDef.Clear();
@@ -162,6 +166,14 @@ namespace RimBench.Telemetry
         public static void EndTrial()
         {
             IsRecording = false;
+            arenaFactionA = null;
+            arenaFactionB = null;
+        }
+
+        public static void SetArenaFactions(Faction factionA, Faction factionB)
+        {
+            arenaFactionA = factionA;
+            arenaFactionB = factionB;
         }
 
         public static void RegisterPawn(Pawn p, BenchTeam team)
@@ -188,15 +200,115 @@ namespace RimBench.Telemetry
             return PawnTeams.TryGetValue(t.thingIDNumber, out BenchTeam team) ? team : BenchTeam.None;
         }
 
+        private static PawnCombatStats GetOrCreateSupportInstigatorStats(Thing instigator, BenchTeam iTeam, string weaponOrDmgDef)
+        {
+            if (instigator == null || iTeam == BenchTeam.None) return null;
+            if (StatsByPawn.TryGetValue(instigator.thingIDNumber, out var existing)) return existing;
+            if (instigator is Pawn) return null;
+
+            var st = new PawnCombatStats
+            {
+                PawnId = instigator.thingIDNumber,
+                PawnKindDef = instigator.def?.defName ?? "SupportUnit",
+                RaceDef = "SupportUnit",
+                WeaponDef = string.IsNullOrEmpty(weaponOrDmgDef) ? "Ordnance" : weaponOrDmgDef,
+                CombatPower = 0f,
+                Team = iTeam
+            };
+            StatsByPawn[instigator.thingIDNumber] = st;
+            return st;
+        }
+
+        private static BenchTeam GetEffectiveTeam(Thing t)
+        {
+            if (t == null) return BenchTeam.None;
+            BenchTeam team = GetTeam(t);
+            if (team != BenchTeam.None) return team;
+            if (arenaFactionA != null && arenaFactionB != null && arenaFactionA != arenaFactionB && t.Faction != null)
+            {
+                if (t.Faction == arenaFactionA) return BenchTeam.TeamA;
+                if (t.Faction == arenaFactionB) return BenchTeam.TeamB;
+            }
+            return BenchTeam.None;
+        }
+
         public static bool AreArenaHostile(Thing a, Thing b, out bool hostile)
         {
             hostile = false;
             if (!IsRecording || a == null || b == null) return false;
-            BenchTeam ta = GetTeam(a);
-            BenchTeam tb = GetTeam(b);
-            if (ta == BenchTeam.None || tb == BenchTeam.None) return false;
+            BenchTeam ta = GetEffectiveTeam(a);
+            BenchTeam tb = GetEffectiveTeam(b);
+            if (a.Destroyed || b.Destroyed || a == b)
+            {
+                if (ta != BenchTeam.None || tb != BenchTeam.None)
+                {
+                    hostile = false;
+                    return true;
+                }
+                return false;
+            }
+            if (ta == BenchTeam.None || tb == BenchTeam.None)
+            {
+                if (arenaFactionA != null && arenaFactionB != null && ta != tb)
+                {
+                    Thing other = ta == BenchTeam.None ? a : b;
+                    if (other.Faction != arenaFactionA && other.Faction != arenaFactionB)
+                    {
+                        hostile = false;
+                        return true;
+                    }
+                }
+                return false;
+            }
             hostile = ta != tb;
             return true;
+        }
+
+        public static bool AreArenaHostile(Thing t, Faction fac, out bool hostile)
+        {
+            hostile = false;
+            if (!IsRecording || t == null || fac == null || arenaFactionA == null || arenaFactionB == null) return false;
+            BenchTeam tt = GetEffectiveTeam(t);
+            if (tt == BenchTeam.None) return false;
+            if (t.Destroyed)
+            {
+                hostile = false;
+                return true;
+            }
+            if (arenaFactionA == arenaFactionB)
+            {
+                if (fac == arenaFactionA)
+                {
+                    hostile = true;
+                    return true;
+                }
+                hostile = false;
+                return true;
+            }
+            if (fac == arenaFactionA)
+            {
+                hostile = tt == BenchTeam.TeamB;
+                return true;
+            }
+            if (fac == arenaFactionB)
+            {
+                hostile = tt == BenchTeam.TeamA;
+                return true;
+            }
+            hostile = false;
+            return true;
+        }
+
+        public static bool AreArenaFactionsHostile(Faction fac, Faction other, out bool hostile)
+        {
+            hostile = false;
+            if (!IsRecording || fac == null || other == null || arenaFactionA == null || arenaFactionB == null || arenaFactionA == arenaFactionB) return false;
+            if ((fac == arenaFactionA && other == arenaFactionB) || (fac == arenaFactionB && other == arenaFactionA))
+            {
+                hostile = true;
+                return true;
+            }
+            return false;
         }
 
         public static void RecordShotFired(Pawn caster, Verb verb)
@@ -233,7 +345,7 @@ namespace RimBench.Telemetry
             if (!IsRecording || victim == null || result == null) return;
 
             BenchTeam vTeam = GetTeam(victim);
-            BenchTeam iTeam = GetTeam(dinfo.Instigator);
+            BenchTeam iTeam = GetEffectiveTeam(dinfo.Instigator);
             bool victimIsBuilding = victim is Building;
 
             // Ignore unrelated world damage
@@ -300,7 +412,8 @@ namespace RimBench.Telemetry
             if (victimIsBuilding)
             {
                 TotalBuildingDamage += dealt;
-                if (dinfo.Instigator != null && StatsByPawn.TryGetValue(dinfo.Instigator.thingIDNumber, out var bst))
+                var bst = GetOrCreateSupportInstigatorStats(dinfo.Instigator, iTeam, string.IsNullOrEmpty(wepDefName) ? dmgDefName : wepDefName);
+                if (bst != null)
                 {
                     bst.BuildingDamageDealt += dealt;
                 }
@@ -309,7 +422,8 @@ namespace RimBench.Telemetry
             {
                 TotalFriendlyHits++;
                 TotalFriendlyDamage += dealt;
-                if (dinfo.Instigator != null && StatsByPawn.TryGetValue(dinfo.Instigator.thingIDNumber, out var fst))
+                var fst = GetOrCreateSupportInstigatorStats(dinfo.Instigator, iTeam, string.IsNullOrEmpty(wepDefName) ? dmgDefName : wepDefName);
+                if (fst != null)
                 {
                     fst.FriendlyDamageDealt += dealt;
                 }
@@ -332,7 +446,8 @@ namespace RimBench.Telemetry
                 if (result.headshot) TotalHeadshots++;
                 if (vitalHit) TotalVitalHits++;
 
-                if (dinfo.Instigator != null && StatsByPawn.TryGetValue(dinfo.Instigator.thingIDNumber, out var ist))
+                var ist = GetOrCreateSupportInstigatorStats(dinfo.Instigator, iTeam, string.IsNullOrEmpty(wepDefName) ? dmgDefName : wepDefName);
+                if (ist != null)
                 {
                     ist.ShotsHit++;
                     if (isDerived) ist.DerivedDamageDealt += dealt;
@@ -402,7 +517,9 @@ namespace RimBench.Telemetry
                     TargetDownTicks.Add(relTick);
                 }
             }
-            if (dinfo?.Instigator != null && StatsByPawn.TryGetValue(dinfo.Value.Instigator.thingIDNumber, out var ist))
+            BenchTeam iTeam = GetEffectiveTeam(dinfo?.Instigator);
+            var ist = GetOrCreateSupportInstigatorStats(dinfo?.Instigator, iTeam, dinfo?.Weapon?.defName ?? dinfo?.Def?.defName);
+            if (ist != null)
             {
                 ist.DownsOut++;
             }
@@ -435,7 +552,9 @@ namespace RimBench.Telemetry
                     }
                 }
             }
-            if (dinfo?.Instigator != null && StatsByPawn.TryGetValue(dinfo.Value.Instigator.thingIDNumber, out var ist))
+            BenchTeam iTeam = GetEffectiveTeam(dinfo?.Instigator);
+            var ist = GetOrCreateSupportInstigatorStats(dinfo?.Instigator, iTeam, dinfo?.Weapon?.defName ?? dinfo?.Def?.defName);
+            if (ist != null)
             {
                 ist.KillsOut++;
                 if (instantKill) ist.InstantKillsOut++;

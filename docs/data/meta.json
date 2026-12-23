@@ -1,34 +1,40 @@
 {
   "schemaVersion": "v1",
-  "generatedUtc": "2026-12-13T06:39:39.088492+00:00",
+  "generatedUtc": "2026-12-23T14:54:50.149634+00:00",
   "anchorFaction": "Empire",
   "anchorElo": 1000,
   "scoringMethod": "Regularized Bradley-Terry MLE (0.5 virtual draws vs Empire=1000), strict 1500/5500/10000 tier pool isolation",
   "outboxDirs": [
-    "C:\\Users\\Zyszhao\\AppData\\LocalLow\\Ludeon Studios\\RimWorld by Ludeon Studios\\RimBench\\outbox\\full86_prescan",
-    "C:\\Users\\Zyszhao\\AppData\\LocalLow\\Ludeon Studios\\RimWorld by Ludeon Studios\\RimBench\\outbox\\full86_range_all",
-    "C:\\Users\\Zyszhao\\AppData\\LocalLow\\Ludeon Studios\\RimWorld by Ludeon Studios\\RimBench\\outbox\\full86_range_legendary_deep",
-    "C:\\Users\\Zyszhao\\AppData\\LocalLow\\Ludeon Studios\\RimWorld by Ludeon Studios\\RimBench\\outbox\\full86_arena_1500",
-    "C:\\Users\\Zyszhao\\AppData\\LocalLow\\Ludeon Studios\\RimWorld by Ludeon Studios\\RimBench\\outbox\\full86_arena_4000",
-    "C:\\Users\\Zyszhao\\AppData\\LocalLow\\Ludeon Studios\\RimWorld by Ludeon Studios\\RimBench\\outbox\\full86_arena_10000"
+    "BenchData\\outbox\\rimbench_fidelity_20261221_231855",
+    "BenchData\\outbox\\tri_tier_1500_midcover",
+    "BenchData\\outbox\\tri_tier_5500_midcover",
+    "BenchData\\outbox\\tri_tier_10000_midcover"
   ],
+  "modLock": {
+    "lockedAtLocal": "2026-12-21T23:18:29+08:00",
+    "lockedAtUtc": "2026-12-21T15:18:29+00:00",
+    "lockTag": "tri_tier_v2_20261221",
+    "lockShortHash": "40c103fe",
+    "activeModCount": 88,
+    "machine": "DESKTOP-79RS0SE"
+  },
   "counts": {
-    "rangeRows": 20608,
-    "arenaMatches": 4182,
-    "evpMatches": 280,
-    "primaryFactions": 47,
-    "secondaryFactions": 23,
-    "staticPrimaryWeapons": 1181,
-    "staticMechTurretWeapons": 226
+    "rangeRows": 0,
+    "arenaMatches": 8550,
+    "evpMatches": 0,
+    "primaryFactions": 76,
+    "secondaryFactions": 0,
+    "staticPrimaryWeapons": 1214,
+    "staticMechTurretWeapons": 0
   },
   "fidelity": {
     "Passed": false,
     "MaxAcceptableDriftPercent": 2,
-    "MaxObservedDriftPercent": 77.77778,
-    "MaxTimingDriftPercent": 14.28572,
-    "MeanDamageDriftPercent": 35.28125,
+    "MaxObservedDriftPercent": 52.17794,
+    "MaxTimingDriftPercent": 31.42857,
+    "MeanDamageDriftPercent": 21.72484,
     "FallbackToNormalRecommended": true,
-    "Summary": "DRIFT WARNING: Timing drift 14.29% (thr 2.00%), mean damage drift 35.28% (thr 5.00%)!",
+    "Summary": "DRIFT WARNING: Timing drift 31.43% (thr 2.00%), mean damage drift 21.72% (thr 5.00%)!",
     "Pairs": [
       {
         "CaseName": "Range:Gun_AssaultRifle#1",
@@ -37,11 +43,11 @@
         "FastStepTicks": 900,
         "Normal1xShots": 15,
         "FastStepShots": 15,
-        "Normal1xDamage": 50,
-        "FastStepDamage": 56,
+        "Normal1xDamage": 54,
+        "FastStepDamage": 44,
         "Normal1xDowns": 0,
         "FastStepDowns": 0,
-        "DamageDriftPercent": 10.71429,
+        "DamageDriftPercent": 18.51852,
         "ShotsDriftPercent": 0,
         "TickDriftPercent": 0,
         "ExactDeterministicMatch": false
@@ -53,14 +59,14 @@
         "FastStepTicks": 900,
         "Normal1xShots": 15,
         "FastStepShots": 15,
-        "Normal1xDamage": 5,
-        "FastStepDamage": 17,
+        "Normal1xDamage": 27,
+        "FastStepDamage": 27,
         "Normal1xDowns": 0,
         "FastStepDowns": 0,
-        "DamageDriftPercent": 70.58823,
+        "DamageDriftPercent": 0,
         "ShotsDriftPercent": 0,
         "TickDriftPercent": 0,
-        "ExactDeterministicMatch": false
+        "ExactDeterministicMatch": true
       },
       {
         "CaseName": "Range:Gun_AssaultRifle#3",
@@ -69,11 +75,11 @@
         "FastStepTicks": 900,
         "Normal1xShots": 15,
         "FastStepShots": 15,
-        "Normal1xDamage": 27,
-        "FastStepDamage": 6,
+        "Normal1xDamage": 25,
+        "FastStepDamage": 20,
         "Normal1xDowns": 0,
         "FastStepDowns": 0,
-        "DamageDriftPercent": 77.77778,
+        "DamageDriftPercent": 20,
         "ShotsDriftPercent": 0,
         "TickDriftPercent": 0,
         "ExactDeterministicMatch": false
@@ -83,14 +89,14 @@
         "Seed": 20261410,
         "Normal1xTicks": 900,
         "FastStepTicks": 900,
-        "Normal1xShots": 28,
+        "Normal1xShots": 35,
         "FastStepShots": 24,
-        "Normal1xDamage": 431.08,
-        "FastStepDamage": 387.64,
+        "Normal1xDamage": 517.92,
+        "FastStepDamage": 247.68,
         "Normal1xDowns": 2,
-        "FastStepDowns": 2,
-        "DamageDriftPercent": 10.07702,
-        "ShotsDriftPercent": 14.28572,
+        "FastStepDowns": 1,
+        "DamageDriftPercent": 52.17794,
+        "ShotsDriftPercent": 31.42857,
         "TickDriftPercent": 0,
         "ExactDeterministicMatch": false
       },
@@ -101,11 +107,11 @@
         "FastStepTicks": 2400,
         "Normal1xShots": 24,
         "FastStepShots": 24,
-        "Normal1xDamage": 1154.434,
-        "FastStepDamage": 1070.75,
-        "Normal1xDowns": 9,
-        "FastStepDowns": 7,
-        "DamageDriftPercent": 7.248929,
+        "Normal1xDamage": 1643.135,
+        "FastStepDamage": 1348.558,
+        "Normal1xDowns": 10,
+        "FastStepDowns": 12,
+        "DamageDriftPercent": 17.92774,
         "ShotsDriftPercent": 0,
         "TickDriftPercent": 0,
         "ExactDeterministicMatch": false
@@ -113,8 +119,8 @@
     ]
   },
   "medians": {
-    "combatPower": 130.3,
-    "weaponBaseDps": 4.2,
-    "weaponP75BaseDps": 5.77
+    "combatPower": 141.1,
+    "weaponBaseDps": 2.08,
+    "weaponP75BaseDps": 3.15
   }
 }
