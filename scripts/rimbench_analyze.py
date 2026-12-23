@@ -1283,6 +1283,69 @@ def load_mod_lock_meta(outbox_dirs):
     }
 
 
+def build_matrix_payload(arena_matches, fac_records, matchups_list):
+    """Build compact row x col Arena cross-matchup payload normalized by faction index."""
+    arena_only = [m for m in arena_matches if m.get("mode", "Arena") == "Arena"]
+    fac_sorted = sorted(fac_records, key=lambda fr: -float(fr.get("compositeElo", 0.0) or 0.0))
+    factions_out = []
+    for fr in fac_sorted:
+        fid = fr["faction"]
+        lbl = fr.get("label", "")
+        mname = fr.get("modName", "")
+        pid = fr.get("pid", "")
+        factions_out.append({
+            "id": fid,
+            "label": lbl,
+            "pid": pid,
+            "modName": mname,
+            "elo": round(float(fr.get("compositeElo", 0.0) or 0.0), 1),
+            "elo1500": fr.get("elo1500"),
+            "elo5500": fr.get("elo5500"),
+            "elo10000": fr.get("elo10000"),
+            "winRate": round(float(fr.get("winRate", 0.0) or 0.0) * 100.0, 1),
+            "search": f"{fid} {lbl} {mname} {pid}".lower(),
+        })
+    fac_idx = {f["id"]: i for i, f in enumerate(factions_out)}
+    tiers = sorted({ival(m, "points", 1500) for m in arena_only})
+    by_tier = {str(t): [] for t in tiers}
+    for m in arena_only:
+        fa = m.get("faction_a", "")
+        fb = m.get("faction_b", "")
+        if fa not in fac_idx or fb not in fac_idx:
+            continue
+        tkey = str(ival(m, "points", 1500))
+        w_str = m.get("winner", "")
+        res = 1 if w_str == "TeamA" else (-1 if w_str == "TeamB" else 0)
+        by_tier.setdefault(tkey, []).append([
+            fac_idx[fa], fac_idx[fb], res,
+            ival(m, "a_start", 0), ival(m, "b_start", 0),
+            ival(m, "a_alive", 0), ival(m, "b_alive", 0),
+            round(fval(m, "a_dmg_dealt", 0.0)), round(fval(m, "b_dmg_dealt", 0.0)),
+            ival(m, "elapsed_ticks", 0),
+            round(fval(m, "a_pts_start", 0.0)), round(fval(m, "b_pts_start", 0.0)),
+        ])
+    bt_pairs = {}
+    for mu in (matchups_list or []):
+        fa = mu.get("factionA", "")
+        fb = mu.get("factionB", "")
+        if fa not in fac_idx or fb not in fac_idx:
+            continue
+        ia, ib = fac_idx[fa], fac_idx[fb]
+        lo, hi = (ia, ib) if ia < ib else (ib, ia)
+        pred_a = float(mu.get("btPredA", 0.5) or 0.5)
+        res_a = float(mu.get("residualA", 0.0) or 0.0)
+        if ia < ib:
+            bt_pairs[f"{lo}:{hi}"] = [round(pred_a, 3), round(res_a, 3)]
+        else:
+            bt_pairs[f"{lo}:{hi}"] = [round(1.0 - pred_a, 3), round(-res_a, 3)]
+    return {
+        "tiers": [str(t) for t in tiers],
+        "factions": factions_out,
+        "byTier": by_tier,
+        "btPairs": bt_pairs,
+    }
+
+
 def export_decoupled_jsons(report_dir, outbox_dirs, fidelity, bt_bundle, mod_scores, static_data, mech_turret_data, range_rows, arena_matches, mod_lock_meta=None):
     data_dir = os.path.join(report_dir, "data")
     os.makedirs(data_dir, exist_ok=True)
@@ -1315,6 +1378,10 @@ def export_decoupled_jsons(report_dir, outbox_dirs, fidelity, bt_bundle, mod_sco
 
     with open(os.path.join(data_dir, "matchups.json"), "w", encoding="utf-8") as f:
         json.dump({"matchups": bt_bundle["matchups"], "rpsCounters": bt_bundle["rpsCounters"]}, f, ensure_ascii=False, indent=2)
+
+    matrix_payload = build_matrix_payload(arena_matches, bt_bundle["factionRecords"], bt_bundle["matchups"])
+    with open(os.path.join(data_dir, "matrix.json"), "w", encoding="utf-8") as f:
+        json.dump(matrix_payload, f, ensure_ascii=False, separators=(",", ":"))
 
     with open(os.path.join(data_dir, "evp.json"), "w", encoding="utf-8") as f:
         json.dump({"evp": bt_bundle["evpRows"]}, f, ensure_ascii=False, indent=2)
@@ -2301,6 +2368,16 @@ def generate_report(outbox_dirs, report_out_dir=None):
     wtab_dark_dps_lbl = "单靶实测 DPS" if has_live_range else "单靶静态 DPS"
     weapon_tabs_payload = build_weapon_tabs_payload(range_rows, static_map, wep_labels_zh, mod_names_zh, weapon_anomalies)
     weapon_tabs_json = json.dumps(weapon_tabs_payload, ensure_ascii=False).replace("</", "<\\/")
+    matrix_payload = build_matrix_payload(arena_matches, bt_bundle["factionRecords"], bt_bundle["matchups"])
+    matrix_json = json.dumps(matrix_payload, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    matrix_n = len(matrix_payload["factions"])
+    matrix_tier_btns_html = (
+        '<button type="button" class="tab-btn active" data-mtier="all" onclick="switchMatrixTier(\'all\', this)">全三档汇总</button>'
+        + "".join(
+            f'<button type="button" class="tab-btn" data-mtier="{t}" onclick="switchMatrixTier(\'{t}\', this)">{t}pt</button>'
+            for t in matrix_payload["tiers"]
+        )
+    )
 
     mod_options_map = {}
     for fr in prim_facs:
@@ -2503,11 +2580,58 @@ th.sortable.active-sort{{color:var(--accent-text);}}
 .kb-fig img{{width:100%;height:auto;border-radius:6px;cursor:zoom-in;display:block;}}
 .kb-fig figcaption{{margin-top:8px;font-size:12.5px;color:var(--text-secondary);}}
 .more-bar{{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12.5px;color:var(--text-muted);}}
+.matrix-controls{{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;}}
+.matrix-legend{{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12px;color:var(--text-muted);margin-left:auto;}}
+.mx-swatch{{display:inline-flex;align-items:center;gap:4px;}}
+.mx-dot{{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid var(--border-strong);}}
+.mx-detail{{background:var(--bg-surface);border:1px solid var(--border-strong);border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:13px;}}
+.mx-detail-head{{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px;}}
+.mx-detail-title{{font-weight:700;color:var(--text-primary);font-size:14px;}}
+.mx-detail-hint{{color:var(--text-muted);}}
+.mx-badge-win{{background:#166534;color:#dcfce7;padding:2px 7px;border-radius:5px;font-size:11.5px;font-weight:700;white-space:nowrap;}}
+.mx-badge-loss{{background:#991b1b;color:#fee2e2;padding:2px 7px;border-radius:5px;font-size:11.5px;font-weight:700;white-space:nowrap;}}
+.mx-badge-draw{{background:#854d0e;color:#fef9c3;padding:2px 7px;border-radius:5px;font-size:11.5px;font-weight:700;white-space:nowrap;}}
+.mx-badge-zero{{background:#b45309;color:#fef3c7;padding:1px 6px;border-radius:5px;font-size:11px;font-weight:600;margin-left:5px;white-space:nowrap;}}
+[data-theme="light"] .mx-badge-win{{background:#dcfce7;color:#166534;}}
+[data-theme="light"] .mx-badge-loss{{background:#fee2e2;color:#991b1b;}}
+[data-theme="light"] .mx-badge-draw{{background:#fef9c3;color:#854d0e;}}
+[data-theme="light"] .mx-badge-zero{{background:#fef3c7;color:#92400e;}}
+.matrix-wrap{{max-height:70vh;overflow:auto;border:1px solid var(--border-strong);border-radius:10px;position:relative;background:var(--bg-card);}}
+.matrix-table{{border-collapse:separate;border-spacing:0;font-size:11.5px;width:max-content;min-width:100%;}}
+.matrix-table th,.matrix-table td{{padding:0;vertical-align:middle;}}
+.matrix-table thead th.mx-corner{{position:sticky;top:0;left:0;z-index:30;background:var(--bg-card);border-right:1px solid var(--border-strong);border-bottom:1px solid var(--border-strong);padding:6px 8px;color:var(--text-muted);font-weight:600;text-align:left;min-width:210px;}}
+.matrix-table thead th.mx-col-hdr{{position:sticky;top:0;z-index:20;background:var(--bg-card);border-right:1px solid var(--border);border-bottom:1px solid var(--border-strong);padding:6px 2px;cursor:pointer;color:var(--text-secondary);font-weight:500;text-align:center;vertical-align:bottom;min-width:32px;max-width:36px;}}
+.matrix-table thead th.mx-col-hdr .mx-vlabel{{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block;max-height:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15;padding-top:4px;}}
+.matrix-table tbody th.mx-row-hdr{{position:sticky;left:0;z-index:10;background:var(--bg-card);border-right:1px solid var(--border-strong);border-bottom:1px solid var(--border);padding:3px 8px;min-width:210px;max-width:255px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-weight:500;color:var(--text-body);text-align:left;}}
+.matrix-table tbody th.mx-row-hdr .mx-rank{{color:var(--text-muted);font-size:10.5px;margin-right:4px;display:inline-block;min-width:20px;}}
+.matrix-table td.mx-cell{{min-width:32px;max-width:36px;height:25px;padding:2px 2px;text-align:center;cursor:pointer;font-weight:600;border-right:1px solid var(--border);border-bottom:1px solid var(--border);position:relative;user-select:none;font-variant-numeric:tabular-nums;}}
+.mx-win-strong{{background:rgba(22,163,74,0.48);color:#ecfdf5;}}
+.mx-win{{background:rgba(22,163,74,0.25);color:#bbf7d0;}}
+.mx-even{{background:rgba(234,179,8,0.26);color:#fef08a;}}
+.mx-loss{{background:rgba(220,38,38,0.24);color:#fecaca;}}
+.mx-loss-strong{{background:rgba(220,38,38,0.46);color:#fef2f2;}}
+.mx-diag{{background:var(--bg-surface);color:var(--text-empty);cursor:default!important;}}
+.mx-none{{background:transparent;color:var(--text-empty);}}
+[data-theme="light"] .mx-win-strong{{background:#86efac;color:#14532d;}}
+[data-theme="light"] .mx-win{{background:#dcfce7;color:#166534;}}
+[data-theme="light"] .mx-even{{background:#fef9c3;color:#854d0e;}}
+[data-theme="light"] .mx-loss{{background:#fee2e2;color:#991b1b;}}
+[data-theme="light"] .mx-loss-strong{{background:#fca5a5;color:#7f1d1d;}}
+.mx-zero::after{{content:'';position:absolute;top:2px;right:2px;width:5px;height:5px;border-radius:50%;background:#f59e0b;box-shadow:0 0 0 1px rgba(0,0,0,0.35);}}
+.mx-col-hl{{filter:brightness(1.22);}}
+.mx-row-hl td.mx-cell{{filter:brightness(1.16);}}
+.mx-row-hl th.mx-row-hdr,.mx-hdr-hl{{background:var(--bg-surface-hover)!important;color:var(--text-primary)!important;}}
+.mx-selected{{outline:2px solid var(--accent-border);outline-offset:-2px;z-index:5;}}
+.mx-check{{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--text-secondary);cursor:pointer;user-select:none;}}
+.mx-summary-chips{{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}}
+.mx-chip{{background:var(--bg-card);border:1px solid var(--border-chip);border-radius:6px;padding:2px 8px;font-size:12px;color:var(--text-body);cursor:pointer;}}
+.mx-chip:hover{{border-color:var(--accent-border);color:var(--text-primary);}}
 </style></head><body>
 <div id="sc-tooltip"></div>
 <header class="top-nav">
   <div class="view-switcher" role="tablist" aria-label="评测板块切换">
     <button type="button" class="view-btn active" data-view="factions" onclick="switchMainView('factions', true)">⚔️ 派系评测 <span class="view-count">{len(prim_facs)}</span></button>
+    <button type="button" class="view-btn" data-view="matrix" onclick="switchMainView('matrix', true)">📊 交叉对阵表 <span class="view-count">{matrix_n}×{matrix_n}</span></button>
     <button type="button" class="view-btn" data-view="weapons" onclick="switchMainView('weapons', true)">🔫 武器评测 <span class="view-count">{len(weapon_tabs_payload['baseline_cata'])}</span></button>
   </div>
   <div class="theme-switch-wrap">
@@ -2584,6 +2708,47 @@ th.sortable.active-sort{{color:var(--accent-text);}}
   <div class="card"><table id="faction-anom-table"><thead><tr><th>级别</th><th>类型</th><th>对象 (defName + 译名)</th><th>模组</th><th>实测证据</th><th>反向归因</th><th>建议</th></tr></thead><tbody>{faction_anom_rows_html}</tbody></table></div>
 </section>
 
+<section id="view-matrix" class="view-section" style="display:none">
+  <h2>派系交叉对阵实际结果表 ({matrix_n} × {matrix_n}，行视角)</h2>
+  <div class="card">
+    <div class="matrix-controls">
+      <div class="tab-bar" id="matrix-tier-tabs" style="margin-bottom:0;">
+        {matrix_tier_btns_html}
+      </div>
+      <label class="filter-label" for="matrix-sort">排序：</label>
+      <select id="matrix-sort" class="filter-select" style="min-width:150px;max-width:180px;" onchange="onMatrixControlChange()">
+        <option value="elo">按综合 Elo</option>
+        <option value="elo10000">按 10000pt Elo</option>
+        <option value="elo5500">按 5500pt Elo</option>
+        <option value="elo1500">按 1500pt Elo</option>
+        <option value="name">按名称 A→Z</option>
+      </select>
+      <label class="filter-label" for="matrix-focus">聚焦派系：</label>
+      <select id="matrix-focus" class="filter-select" style="min-width:200px;max-width:260px;" onchange="onMatrixFocusChange()">
+        <option value="">（无 / 显示全部行）</option>
+      </select>
+      <label class="mx-check"><input type="checkbox" id="matrix-filter-cols" onchange="onMatrixControlChange()"/> 仅显示匹配列</label>
+      <div class="matrix-legend">
+        <span class="mx-swatch"><span class="mx-dot mx-win-strong"></span>强优/全胜</span>
+        <span class="mx-swatch"><span class="mx-dot mx-win"></span>优势</span>
+        <span class="mx-swatch"><span class="mx-dot mx-even"></span>均势/平</span>
+        <span class="mx-swatch"><span class="mx-dot mx-loss"></span>劣势</span>
+        <span class="mx-swatch"><span class="mx-dot mx-loss-strong"></span>惨败/全负</span>
+        <span class="mx-swatch"><span class="mx-dot" style="background:#f59e0b;border-radius:50%;"></span>含空刷(0人)</span>
+      </div>
+    </div>
+    <div id="matrix-detail-card" class="mx-detail">
+      <div class="mx-detail-hint">点击任意单元格查看「行派系 vs 列派系」各档位逐场实测结果（胜负、人数、存活、实投点数、输出伤害与时长）；点击行/列标题查看该派系总体战绩。顶部「模组筛选 / 搜索」可快速过滤行（勾选「仅显示匹配列」可同步过滤列）。</div>
+    </div>
+    <div class="matrix-wrap" id="matrix-wrap">
+      <table id="cross-matrix-table" class="matrix-table">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
 <section id="view-weapons" class="view-section" style="display:none">
   <div class="grid">
     <div class="card">{svg_bar_chart(f"白板工况 · 对骑士装甲{weapon_src_tag} DPS 榜", base_board, "DPS", "#38bdf8")}</div>
@@ -2626,6 +2791,7 @@ th.sortable.active-sort{{color:var(--accent-text);}}
 
 <script>
 const WEAPON_TABS_DATA = {weapon_tabs_json};
+const MATRIX_DATA = {matrix_json};
 let currentView = 'factions';
 let currentSortTier = '{default_tier}';
 let currentSortDir = 'desc';
@@ -2633,6 +2799,15 @@ let currentWTab = 'baseline_cata';
 let currentWSortKey = 'dps';
 let currentWSortDir = 'desc';
 let showAllWeaponRows = false;
+let matrixInited = false;
+let matrixDirty = true;
+let matrixTier = 'all';
+let matrixSortKey = 'elo';
+let matrixFocusId = '';
+let matrixLookup = null;
+let matrixSelectedCell = null;
+let matrixHlRow = null;
+let matrixHlCol = null;
 
 const WTAB_META = {{
   baseline_cata: {{
@@ -2772,19 +2947,402 @@ function matchesFilter(rowPid, rowSearch, f) {{
 }}
 
 function switchMainView(view, updateHash) {{
-  const valid = (view === 'weapons') ? 'weapons' : 'factions';
+  const valid = (view === 'weapons' || view === 'matrix') ? view : 'factions';
   currentView = valid;
   const secF = document.getElementById('view-factions');
+  const secM = document.getElementById('view-matrix');
   const secW = document.getElementById('view-weapons');
   if (secF) secF.style.display = (valid === 'factions') ? 'block' : 'none';
+  if (secM) secM.style.display = (valid === 'matrix') ? 'block' : 'none';
   if (secW) secW.style.display = (valid === 'weapons') ? 'block' : 'none';
   document.querySelectorAll('.view-btn').forEach(btn => {{
     btn.classList.toggle('active', btn.getAttribute('data-view') === valid);
   }});
+  if (valid === 'matrix') {{
+    initCrossMatrix();
+    if (matrixDirty) {{
+      renderCrossMatrix();
+      matrixDirty = false;
+    }}
+  }}
   if (updateHash && window.history && window.history.replaceState) {{
     try {{ window.history.replaceState(null, '', '#' + valid); }} catch (e) {{}}
   }}
   updateFilterSummary();
+}}
+
+function initCrossMatrix() {{
+  if (matrixInited) return;
+  matrixInited = true;
+  matrixLookup = {{}};
+  const n = MATRIX_DATA.factions.length;
+  (MATRIX_DATA.tiers || []).forEach(t => {{
+    const map = Object.create(null);
+    const list = (MATRIX_DATA.byTier && MATRIX_DATA.byTier[t]) || [];
+    for (let k = 0; k < list.length; k++) {{
+      const m = list[k];
+      // m = [iA, iB, res, aS, bS, aAl, bAl, aD, bD, tk, aPS, bPS]
+      const iA = m[0], iB = m[1], res = m[2];
+      const kAB = iA + ':' + iB;
+      const kBA = iB + ':' + iA;
+      if (!map[kAB]) map[kAB] = [];
+      map[kAB].push([res, m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11]]);
+      if (!map[kBA]) map[kBA] = [];
+      map[kBA].push([-res, m[4], m[3], m[6], m[5], m[8], m[7], m[9], m[11], m[10]]);
+    }}
+    matrixLookup[t] = map;
+  }});
+
+  const fSel = document.getElementById('matrix-focus');
+  if (fSel) {{
+    const opts = ['<option value="">（无 / 显示全部行）</option>'];
+    for (let i = 0; i < n; i++) {{
+      const fc = MATRIX_DATA.factions[i];
+      const txt = '#' + (i + 1) + ' ' + fc.id + (fc.label && fc.label !== fc.id ? ' (' + fc.label + ')' : '');
+      opts.push('<option value="' + escHtml(fc.id) + '">' + escHtml(txt) + '</option>');
+    }}
+    fSel.innerHTML = opts.join('');
+  }}
+
+  const tbl = document.getElementById('cross-matrix-table');
+  if (tbl) {{
+    tbl.addEventListener('mouseover', onMatrixMouseOver);
+    tbl.addEventListener('mouseout', onMatrixMouseOut);
+    tbl.addEventListener('click', onMatrixClick);
+  }}
+}}
+
+function switchMatrixTier(tier, btn) {{
+  matrixTier = tier;
+  document.querySelectorAll('#matrix-tier-tabs .tab-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderCrossMatrix();
+  updateFilterSummary();
+}}
+
+function onMatrixControlChange() {{
+  const sEl = document.getElementById('matrix-sort');
+  if (sEl) matrixSortKey = sEl.value || 'elo';
+  renderCrossMatrix();
+  updateFilterSummary();
+}}
+
+function onMatrixFocusChange() {{
+  const fSel = document.getElementById('matrix-focus');
+  matrixFocusId = fSel ? (fSel.value || '') : '';
+  if (matrixFocusId) {{
+    const idx = MATRIX_DATA.factions.findIndex(x => x.id === matrixFocusId);
+    if (idx >= 0) showMatrixFactionSummary(idx);
+  }}
+  renderCrossMatrix();
+  updateFilterSummary();
+}}
+
+function getMatrixSortedIndices() {{
+  const idxs = MATRIX_DATA.factions.map((_, i) => i);
+  const facs = MATRIX_DATA.factions;
+  idxs.sort((a, b) => {{
+    const fa = facs[a], fb = facs[b];
+    if (matrixSortKey === 'name') return fa.id.localeCompare(fb.id);
+    const va = (fa[matrixSortKey] === null || fa[matrixSortKey] === undefined) ? -99999 : Number(fa[matrixSortKey]);
+    const vb = (fb[matrixSortKey] === null || fb[matrixSortKey] === undefined) ? -99999 : Number(fb[matrixSortKey]);
+    if (vb !== va) return vb - va;
+    return fa.id.localeCompare(fb.id);
+  }});
+  return idxs;
+}}
+
+function getCellMatches(rowIdx, colIdx, tierFilter) {{
+  const out = [];
+  const tiers = (tierFilter === 'all') ? (MATRIX_DATA.tiers || []) : [tierFilter];
+  const key = rowIdx + ':' + colIdx;
+  for (let i = 0; i < tiers.length; i++) {{
+    const t = tiers[i];
+    const arr = matrixLookup && matrixLookup[t] ? matrixLookup[t][key] : null;
+    if (arr) {{
+      for (let j = 0; j < arr.length; j++) out.push({{ tier: t, m: arr[j] }});
+    }}
+  }}
+  return out;
+}}
+
+function renderCrossMatrix() {{
+  if (!matrixInited) initCrossMatrix();
+  const tbl = document.getElementById('cross-matrix-table');
+  if (!tbl) return;
+  const f = getFilterState();
+  const sorted = getMatrixSortedIndices();
+  const rankMap = Object.create(null);
+  sorted.forEach((fi, r) => {{ rankMap[fi] = r + 1; }});
+
+  const facs = MATRIX_DATA.factions;
+  const matched = sorted.filter(fi => matchesFilter(facs[fi].pid, facs[fi].search, f));
+  const rowIdxs = matrixFocusId
+    ? sorted.filter(fi => facs[fi].id === matrixFocusId)
+    : matched;
+  const filterCols = Boolean((document.getElementById('matrix-filter-cols') || {{}}).checked);
+  const colIdxs = filterCols ? matched : sorted;
+
+  const thead = tbl.querySelector('thead');
+  const tbody = tbl.querySelector('tbody');
+  if (!thead || !tbody) return;
+
+  if (rowIdxs.length === 0 || colIdxs.length === 0) {{
+    thead.innerHTML = '';
+    tbody.innerHTML = '<tr><td class="empty" style="padding:24px;">当前模组或关键词下暂无匹配派系。</td></tr>';
+    return;
+  }}
+
+  const hdrCells = ['<th class="mx-corner">行 ＼ 列（' + (matrixTier === 'all' ? '全三档' : matrixTier + 'pt') + ' · ' + rowIdxs.length + '×' + colIdxs.length + '）</th>'];
+  for (let c = 0; c < colIdxs.length; c++) {{
+    const fi = colIdxs[c];
+    const fc = facs[fi];
+    const shortName = (fc.label && fc.label !== fc.id) ? fc.label : fc.id;
+    const disp = '#' + rankMap[fi] + ' ' + shortName;
+    const tip = '#' + rankMap[fi] + ' ' + fc.id + (fc.label ? ' (' + fc.label + ')' : '') + ' | Elo ' + fc.elo;
+    hdrCells.push('<th class="mx-col-hdr" data-col="' + fi + '" title="' + escHtml(tip) + '"><span class="mx-vlabel">' + escHtml(disp) + '</span></th>');
+  }}
+  thead.innerHTML = '<tr>' + hdrCells.join('') + '</tr>';
+
+  const bodyRows = [];
+  let totalMatchesShown = 0;
+  for (let r = 0; r < rowIdxs.length; r++) {{
+    const ri = rowIdxs[r];
+    const fr = facs[ri];
+    const rLabel = fr.id + (fr.label && fr.label !== fr.id ? ' (' + fr.label + ')' : '');
+    const rTip = '#' + rankMap[ri] + ' ' + rLabel + ' | Elo ' + fr.elo + ' | 胜率 ' + fr.winRate + '%';
+    const cells = ['<th class="mx-row-hdr" data-row="' + ri + '" title="' + escHtml(rTip) + '"><span class="mx-rank">#' + rankMap[ri] + '</span>' + escHtml(rLabel) + '</th>'];
+    for (let c = 0; c < colIdxs.length; c++) {{
+      const ci = colIdxs[c];
+      if (ri === ci) {{
+        cells.push('<td class="mx-cell mx-diag" data-row="' + ri + '" data-col="' + ci + '">—</td>');
+        continue;
+      }}
+      const games = getCellMatches(ri, ci, matrixTier);
+      if (games.length === 0) {{
+        cells.push('<td class="mx-cell mx-none" data-row="' + ri + '" data-col="' + ci + '">·</td>');
+        continue;
+      }}
+      totalMatchesShown += games.length;
+      let w = 0, d = 0, l = 0, hasZero = false;
+      for (let g = 0; g < games.length; g++) {{
+        const gm = games[g].m;
+        if (gm[0] > 0) w++;
+        else if (gm[0] < 0) l++;
+        else d++;
+        if (gm[1] === 0 || gm[2] === 0) hasZero = true;
+      }}
+      const rate = (w + 0.5 * d) / games.length;
+      let cls = 'mx-even';
+      if (rate >= 0.75) cls = 'mx-win-strong';
+      else if (rate > 0.5) cls = 'mx-win';
+      else if (rate <= 0.25) cls = 'mx-loss-strong';
+      else if (rate < 0.5) cls = 'mx-loss';
+      if (hasZero) cls += ' mx-zero';
+      if (matrixSelectedCell && matrixSelectedCell.r === ri && matrixSelectedCell.c === ci) cls += ' mx-selected';
+      let text = '';
+      if (games.length === 1) {{
+        text = w === 1 ? '胜' : (l === 1 ? '负' : '平');
+      }} else {{
+        text = d > 0 ? (w + '-' + d + '-' + l) : (w + '-' + l);
+      }}
+      cells.push('<td class="mx-cell ' + cls + '" data-row="' + ri + '" data-col="' + ci + '">' + text + '</td>');
+    }}
+    bodyRows.push('<tr data-row="' + ri + '">' + cells.join('') + '</tr>');
+  }}
+  tbody.innerHTML = bodyRows.join('');
+  tbl.setAttribute('data-visible-rows', String(rowIdxs.length));
+  tbl.setAttribute('data-visible-cols', String(colIdxs.length));
+  tbl.setAttribute('data-visible-games', String(totalMatchesShown));
+}}
+
+function clearMatrixHighlight() {{
+  if (matrixHlRow !== null) {{
+    const tr = document.querySelector('#cross-matrix-table tbody tr[data-row="' + matrixHlRow + '"]');
+    if (tr) tr.classList.remove('mx-row-hl');
+    matrixHlRow = null;
+  }}
+  if (matrixHlCol !== null) {{
+    document.querySelectorAll('#cross-matrix-table .mx-col-hl, #cross-matrix-table .mx-hdr-hl').forEach(el => {{
+      el.classList.remove('mx-col-hl', 'mx-hdr-hl');
+    }});
+    matrixHlCol = null;
+  }}
+}}
+
+function onMatrixMouseOver(e) {{
+  const td = e.target.closest('td.mx-cell');
+  const tip = document.getElementById('sc-tooltip');
+  if (!td) {{
+    if (tip) tip.style.display = 'none';
+    return;
+  }}
+  const ri = parseInt(td.getAttribute('data-row'), 10);
+  const ci = parseInt(td.getAttribute('data-col'), 10);
+  if (Number.isNaN(ri) || Number.isNaN(ci)) return;
+
+  if (matrixHlRow !== ri || matrixHlCol !== ci) {{
+    clearMatrixHighlight();
+    const tr = td.parentElement;
+    if (tr) tr.classList.add('mx-row-hl');
+    const ch = document.querySelector('#cross-matrix-table thead th.mx-col-hdr[data-col="' + ci + '"]');
+    if (ch) ch.classList.add('mx-hdr-hl');
+    matrixHlRow = ri;
+    matrixHlCol = ci;
+  }}
+
+  if (tip && ri !== ci) {{
+    const fr = MATRIX_DATA.factions[ri];
+    const fc = MATRIX_DATA.factions[ci];
+    const allGames = getCellMatches(ri, ci, 'all');
+    const parts = [fr.id + (fr.label ? '(' + fr.label + ')' : '') + ' vs ' + fc.id + (fc.label ? '(' + fc.label + ')' : '')];
+    for (let i = 0; i < allGames.length; i++) {{
+      const g = allGames[i];
+      const gm = g.m;
+      const resTxt = gm[0] > 0 ? '胜' : (gm[0] < 0 ? '负' : '平');
+      const zeroTxt = (gm[1] === 0 || gm[2] === 0) ? '[空刷]' : '';
+      parts.push(g.tier + ': ' + resTxt + zeroTxt + ' (' + gm[1] + 'v' + gm[2] + ', 伤' + gm[5] + ':' + gm[6] + ')');
+    }}
+    tip.textContent = parts.join(' ｜ ');
+    tip.style.display = 'block';
+    tip.style.left = (e.clientX + 14) + 'px';
+    tip.style.top = (e.clientY + 14) + 'px';
+  }}
+}}
+
+function onMatrixMouseOut(e) {{
+  const tbl = document.getElementById('cross-matrix-table');
+  if (tbl && !tbl.contains(e.relatedTarget)) {{
+    clearMatrixHighlight();
+    const tip = document.getElementById('sc-tooltip');
+    if (tip) tip.style.display = 'none';
+  }}
+}}
+
+function onMatrixClick(e) {{
+  const td = e.target.closest('td.mx-cell');
+  if (td) {{
+    const ri = parseInt(td.getAttribute('data-row'), 10);
+    const ci = parseInt(td.getAttribute('data-col'), 10);
+    if (!Number.isNaN(ri) && !Number.isNaN(ci) && ri !== ci) {{
+      document.querySelectorAll('#cross-matrix-table td.mx-selected').forEach(el => el.classList.remove('mx-selected'));
+      td.classList.add('mx-selected');
+      matrixSelectedCell = {{ r: ri, c: ci }};
+      showMatrixPairDetail(ri, ci);
+    }}
+    return;
+  }}
+  const rh = e.target.closest('th.mx-row-hdr');
+  if (rh) {{
+    const ri = parseInt(rh.getAttribute('data-row'), 10);
+    if (!Number.isNaN(ri)) showMatrixFactionSummary(ri);
+    return;
+  }}
+  const ch = e.target.closest('th.mx-col-hdr');
+  if (ch) {{
+    const ci = parseInt(ch.getAttribute('data-col'), 10);
+    if (!Number.isNaN(ci)) showMatrixFactionSummary(ci);
+  }}
+}}
+
+function showMatrixPairDetail(ri, ci) {{
+  const box = document.getElementById('matrix-detail-card');
+  if (!box) return;
+  const fr = MATRIX_DATA.factions[ri];
+  const fc = MATRIX_DATA.factions[ci];
+  const allGames = getCellMatches(ri, ci, 'all');
+  let w = 0, d = 0, l = 0;
+  allGames.forEach(g => {{ if (g.m[0] > 0) w++; else if (g.m[0] < 0) l++; else d++; }});
+  const lo = Math.min(ri, ci), hi = Math.max(ri, ci);
+  const btPair = MATRIX_DATA.btPairs ? MATRIX_DATA.btPairs[lo + ':' + hi] : null;
+  let btHtml = '';
+  if (btPair) {{
+    const predR = (ri < ci) ? btPair[0] : (1 - btPair[0]);
+    const actR = allGames.length > 0 ? ((w + 0.5 * d) / allGames.length) : 0;
+    const res = actR - predR;
+    btHtml = '<span class="ci">BT 预测胜率：' + (predR * 100).toFixed(1) + '% ｜ 实际残差：' + (res >= 0 ? '+' : '') + (res * 100).toFixed(1) + '%</span>';
+  }}
+
+  const rowsHtml = allGames.map(g => {{
+    const gm = g.m;
+    const badge = gm[0] > 0 ? '<span class="mx-badge-win">行方胜</span>' : (gm[0] < 0 ? '<span class="mx-badge-loss">行方负</span>' : '<span class="mx-badge-draw">平局</span>');
+    const zeroTag = (gm[1] === 0 || gm[2] === 0) ? '<span class="mx-badge-zero">含空刷(0人)</span>' : '';
+    return '<tr>'
+      + '<td><b>' + escHtml(g.tier) + 'pt</b></td>'
+      + '<td>' + badge + zeroTag + '</td>'
+      + '<td>' + gm[3] + ' / ' + gm[1] + '</td>'
+      + '<td>' + gm[4] + ' / ' + gm[2] + '</td>'
+      + '<td>' + gm[8] + ' vs ' + gm[9] + '</td>'
+      + '<td>' + gm[5] + ' vs ' + gm[6] + '</td>'
+      + '<td>' + gm[7] + ' ticks</td>'
+      + '</tr>';
+  }}).join('');
+
+  const tblHtml = allGames.length > 0
+    ? '<table><thead><tr><th>档位</th><th>结果（行方视角）</th><th>行方 存活/出场</th><th>列方 存活/出场</th><th>实投点数（行 vs 列）</th><th>总伤（行 vs 列）</th><th>耗时</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>'
+    : '<div class="empty">该组派系无对局记录。</div>';
+
+  box.innerHTML = '<div class="mx-detail-head">'
+    + '<span class="mx-detail-title">' + fmtDefLabel(fr.id, fr.label) + ' <span class="ci">vs</span> ' + fmtDefLabel(fc.id, fc.label) + '</span>'
+    + '<span class="ci">总战绩：<b>' + w + '胜 ' + d + '平 ' + l + '负</b>（' + allGames.length + ' 局）</span>'
+    + btHtml
+    + '</div>'
+    + tblHtml;
+}}
+
+function showMatrixFactionSummary(fi) {{
+  const box = document.getElementById('matrix-detail-card');
+  if (!box) return;
+  const fc = MATRIX_DATA.factions[fi];
+  const n = MATRIX_DATA.factions.length;
+  let w = 0, d = 0, l = 0;
+  const tierStats = {{}};
+  const upsets = [];
+  const empties = [];
+  (MATRIX_DATA.tiers || []).forEach(t => {{ tierStats[t] = [0, 0, 0]; }});
+  for (let oj = 0; oj < n; oj++) {{
+    if (oj === fi) continue;
+    const games = getCellMatches(fi, oj, 'all');
+    let gw = 0, gd = 0, gl = 0;
+    for (let k = 0; k < games.length; k++) {{
+      const g = games[k];
+      const gm = g.m;
+      if (gm[0] > 0) {{ w++; gw++; tierStats[g.tier][0]++; }}
+      else if (gm[0] < 0) {{ l++; gl++; tierStats[g.tier][2]++; }}
+      else {{ d++; gd++; tierStats[g.tier][1]++; }}
+      if (gm[1] === 0 || gm[2] === 0) empties.push({{ oj: oj, tier: g.tier, selfZero: gm[1] === 0 }});
+    }}
+    const lo = Math.min(fi, oj), hi = Math.max(fi, oj);
+    const btPair = MATRIX_DATA.btPairs ? MATRIX_DATA.btPairs[lo + ':' + hi] : null;
+    if (btPair && games.length > 0) {{
+      const pred = (fi < oj) ? btPair[0] : (1 - btPair[0]);
+      const act = (gw + 0.5 * gd) / games.length;
+      const diff = act - pred;
+      if (Math.abs(diff) >= 0.45) upsets.push({{ oj: oj, w: gw, d: gd, l: gl, diff: diff }});
+    }}
+  }}
+  upsets.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+  const tSummary = (MATRIX_DATA.tiers || []).map(t => t + 'pt: ' + tierStats[t][0] + '-' + tierStats[t][1] + '-' + tierStats[t][2]).join(' ｜ ');
+  const chipHtml = upsets.slice(0, 10).map(u => {{
+    const opp = MATRIX_DATA.factions[u.oj];
+    const sign = u.diff >= 0 ? '+' : '';
+    return '<span class="mx-chip" onclick="selectMatrixPair(' + fi + ',' + u.oj + ')">vs ' + escHtml(opp.label || opp.id) + ' (' + u.w + '-' + u.l + ', ' + sign + (u.diff * 100).toFixed(0) + '%)</span>';
+  }}).join('');
+  const emptySelf = empties.filter(x => x.selfZero).length;
+  box.innerHTML = '<div class="mx-detail-head">'
+    + '<span class="mx-detail-title">' + fmtDefLabel(fc.id, fc.label) + '</span>'
+    + '<span class="ci">综合 Elo：<b>' + fc.elo + '</b> ｜ 总战绩：<b>' + w + '胜 ' + d + '平 ' + l + '负</b> (' + ((w + 0.5 * d) / Math.max(1, w + d + l) * 100).toFixed(1) + '%) ｜ ' + tSummary + '</span>'
+    + (emptySelf > 0 ? '<span class="mx-badge-zero">自身空刷 ' + emptySelf + ' 次</span>' : '')
+    + '</div>'
+    + (chipHtml ? '<div class="mx-summary-chips"><span class="ci">显著反差对手（点击展开逐场）：</span>' + chipHtml + '</div>' : '<div class="mx-detail-hint">点击任意单元格展开与具体对手的逐场实测记录。</div>');
+}}
+
+function selectMatrixPair(ri, ci) {{
+  matrixSelectedCell = {{ r: ri, c: ci }};
+  document.querySelectorAll('#cross-matrix-table td.mx-selected').forEach(el => el.classList.remove('mx-selected'));
+  const td = document.querySelector('#cross-matrix-table td.mx-cell[data-row="' + ri + '"][data-col="' + ci + '"]');
+  if (td) td.classList.add('mx-selected');
+  showMatrixPairDetail(ri, ci);
 }}
 
 function applyTheme(theme, persist) {{
@@ -2954,6 +3512,12 @@ function applyFilters() {{
   filterDomTable('evp-table', f);
   filterDomTable('faction-anom-table', f);
   renderWeaponMasterTable();
+  if (currentView === 'matrix' && matrixInited) {{
+    renderCrossMatrix();
+    matrixDirty = false;
+  }} else {{
+    matrixDirty = true;
+  }}
   updateFilterSummary();
 }}
 
@@ -2963,6 +3527,9 @@ function resetFilters() {{
   if (sel) sel.value = '';
   if (inp) inp.value = '';
   showAllWeaponRows = false;
+  matrixFocusId = '';
+  const mf = document.getElementById('matrix-focus');
+  if (mf) mf.value = '';
   applyFilters();
 }}
 
@@ -2974,6 +3541,12 @@ function updateFilterSummary() {{
     const pRows = Array.from(document.querySelectorAll('#prim-elo-table tbody tr:not(.empty-row):not(.filter-empty-row)'));
     const vis = pRows.filter(r => r.style.display !== 'none').length;
     el.textContent = '主力派系：' + vis + ' / ' + pRows.length + (f.pid || f.q ? '（已筛选）' : '');
+  }} else if (currentView === 'matrix') {{
+    const tbl = document.getElementById('cross-matrix-table');
+    const vr = tbl ? (tbl.getAttribute('data-visible-rows') || '0') : '0';
+    const vc = tbl ? (tbl.getAttribute('data-visible-cols') || '0') : '0';
+    const vg = tbl ? (tbl.getAttribute('data-visible-games') || '0') : '0';
+    el.textContent = '交叉对阵：' + vr + ' 行 × ' + vc + ' 列（' + vg + ' 场记录）';
   }} else {{
     const list = WEAPON_TABS_DATA[currentWTab] || [];
     const vis = list.filter(r => matchesFilter(r.pid, r.search, f)).length;
@@ -3047,7 +3620,8 @@ function switchScatter(mode, btn) {{
   const curTheme = document.documentElement.getAttribute('data-theme') || 'dark';
   applyTheme(curTheme, false);
   const hashView = (window.location.hash || '').replace('#', '').toLowerCase();
-  switchMainView(hashView === 'weapons' ? 'weapons' : 'factions', false);
+  const initView = (hashView === 'weapons' || hashView === 'matrix') ? hashView : 'factions';
+  switchMainView(initView, false);
   sortFactionTable('{default_tier}', false);
   switchWeaponTab('baseline_cata');
   const tip = document.getElementById('sc-tooltip');

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "v1",
-  "generatedUtc": "2026-12-23T14:54:50.149634+00:00",
+  "generatedUtc": "2026-12-23T15:06:36.677351+00:00",
   "anchorFaction": "Empire",
   "anchorElo": 1000,
   "scoringMethod": "Regularized Bradley-Terry MLE (0.5 virtual draws vs Empire=1000), strict 1500/5500/10000 tier pool isolation",
