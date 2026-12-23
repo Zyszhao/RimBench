@@ -184,8 +184,10 @@ th.sortable.active-sort{color:var(--accent-text);}
 .matrix-table{border-collapse:separate;border-spacing:0;font-size:11.5px;width:max-content;min-width:100%;}
 .matrix-table th,.matrix-table td{padding:0;vertical-align:middle;}
 .matrix-table thead th.mx-corner{position:sticky;top:0;left:0;z-index:30;background:var(--bg-card);border-right:1px solid var(--border-strong);border-bottom:1px solid var(--border-strong);padding:6px 8px;color:var(--text-muted);font-weight:600;text-align:left;min-width:210px;}
-.matrix-table thead th.mx-col-hdr{position:sticky;top:0;z-index:20;background:var(--bg-card);border-right:1px solid var(--border);border-bottom:1px solid var(--border-strong);padding:6px 2px;cursor:pointer;color:var(--text-secondary);font-weight:500;text-align:center;vertical-align:bottom;min-width:32px;max-width:36px;}
-.matrix-table thead th.mx-col-hdr .mx-vlabel{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block;max-height:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15;padding-top:4px;}
+.matrix-table thead th.mx-col-hdr{position:sticky;top:0;z-index:20;background:var(--bg-card);border-right:1px solid var(--border);border-bottom:1px solid var(--border-strong);padding:5px 2px 6px;cursor:pointer;color:var(--text-secondary);font-weight:500;text-align:center;vertical-align:bottom;min-width:32px;max-width:36px;}
+.matrix-table thead th.mx-col-hdr .mx-col-inner{display:inline-flex;flex-direction:column;align-items:center;gap:3px;}
+.matrix-table thead th.mx-col-hdr .mx-col-rank{font-size:10px;color:var(--text-muted);line-height:1;font-variant-numeric:tabular-nums;}
+.matrix-table thead th.mx-col-hdr .mx-vlabel{writing-mode:vertical-rl;text-orientation:mixed;display:inline-block;max-height:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15;letter-spacing:0.5px;}
 .matrix-table tbody th.mx-row-hdr{position:sticky;left:0;z-index:10;background:var(--bg-card);border-right:1px solid var(--border-strong);border-bottom:1px solid var(--border);padding:3px 8px;min-width:210px;max-width:255px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-weight:500;color:var(--text-body);text-align:left;}
 .matrix-table tbody th.mx-row-hdr .mx-rank{color:var(--text-muted);font-size:10.5px;margin-right:4px;display:inline-block;min-width:20px;}
 .matrix-table td.mx-cell{min-width:32px;max-width:36px;height:25px;padding:2px 2px;text-align:center;cursor:pointer;font-weight:600;border-right:1px solid var(--border);border-bottom:1px solid var(--border);position:relative;user-select:none;font-variant-numeric:tabular-nums;}
@@ -202,9 +204,21 @@ th.sortable.active-sort{color:var(--accent-text);}
 [data-theme="light"] .mx-loss{background:#fee2e2;color:#991b1b;}
 [data-theme="light"] .mx-loss-strong{background:#fca5a5;color:#7f1d1d;}
 .mx-zero::after{content:'';position:absolute;top:2px;right:2px;width:5px;height:5px;border-radius:50%;background:#f59e0b;box-shadow:0 0 0 1px rgba(0,0,0,0.35);}
-.mx-col-hl{filter:brightness(1.22);}
-.mx-row-hl td.mx-cell{filter:brightness(1.16);}
+.mx-row-hl td.mx-cell{box-shadow:inset 0 1px 0 rgba(129,140,248,0.55),inset 0 -1px 0 rgba(129,140,248,0.55);background-image:linear-gradient(rgba(129,140,248,0.14),rgba(129,140,248,0.14));}
+td.mx-cell.mx-col-hl{box-shadow:inset 1px 0 0 rgba(129,140,248,0.55),inset -1px 0 0 rgba(129,140,248,0.55);background-image:linear-gradient(rgba(129,140,248,0.14),rgba(129,140,248,0.14));}
+.mx-row-hl td.mx-cell.mx-col-hl{box-shadow:inset 0 0 0 2px #a5b4fc;background-image:linear-gradient(rgba(129,140,248,0.22),rgba(129,140,248,0.22));z-index:3;}
 .mx-row-hl th.mx-row-hdr,.mx-hdr-hl{background:var(--bg-surface-hover)!important;color:var(--text-primary)!important;}
+tr.mx-row-locked th.mx-row-hdr,th.mx-col-hdr.mx-col-locked{background:var(--accent)!important;color:#ffffff!important;font-weight:700;}
+tr.mx-row-locked th.mx-row-hdr .mx-rank,th.mx-col-hdr.mx-col-locked .mx-col-rank{color:rgba(255,255,255,0.88)!important;}
+tr.mx-row-locked td.mx-cell{box-shadow:inset 0 2px 0 #818cf8,inset 0 -2px 0 #818cf8;background-image:linear-gradient(rgba(99,102,241,0.22),rgba(99,102,241,0.22));}
+td.mx-cell.mx-col-locked{box-shadow:inset 2px 0 0 #f59e0b,inset -2px 0 0 #f59e0b;background-image:linear-gradient(rgba(245,158,11,0.20),rgba(245,158,11,0.20));}
+tr.mx-row-locked td.mx-cell.mx-col-locked{box-shadow:inset 0 0 0 2.5px #fbbf24;background-image:linear-gradient(rgba(251,191,36,0.28),rgba(251,191,36,0.28));z-index:4;}
+[data-theme="light"] .mx-row-hl td.mx-cell{box-shadow:inset 0 1px 0 rgba(79,70,229,0.45),inset 0 -1px 0 rgba(79,70,229,0.45);background-image:linear-gradient(rgba(79,70,229,0.10),rgba(79,70,229,0.10));}
+[data-theme="light"] td.mx-cell.mx-col-hl{box-shadow:inset 1px 0 0 rgba(79,70,229,0.45),inset -1px 0 0 rgba(79,70,229,0.45);background-image:linear-gradient(rgba(79,70,229,0.10),rgba(79,70,229,0.10));}
+[data-theme="light"] .mx-row-hl td.mx-cell.mx-col-hl{box-shadow:inset 0 0 0 2px #4f46e5;}
+[data-theme="light"] tr.mx-row-locked td.mx-cell{box-shadow:inset 0 2px 0 #4f46e5,inset 0 -2px 0 #4f46e5;background-image:linear-gradient(rgba(79,70,229,0.16),rgba(79,70,229,0.16));}
+[data-theme="light"] td.mx-cell.mx-col-locked{box-shadow:inset 2px 0 0 #d97706,inset -2px 0 0 #d97706;background-image:linear-gradient(rgba(245,158,11,0.18),rgba(245,158,11,0.18));}
+[data-theme="light"] tr.mx-row-locked td.mx-cell.mx-col-locked{box-shadow:inset 0 0 0 2.5px #d97706;background-image:linear-gradient(rgba(251,191,36,0.28),rgba(251,191,36,0.28));}
 .mx-selected{outline:2px solid var(--accent-border);outline-offset:-2px;z-index:5;}
 .mx-check{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--text-secondary);cursor:pointer;user-select:none;}
 .mx-summary-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
@@ -620,6 +634,7 @@ th.sortable.active-sort{color:var(--accent-text);}
         <option value="">（无 / 显示全部行）</option>
       </select>
       <label class="mx-check"><input type="checkbox" id="matrix-filter-cols" onchange="onMatrixControlChange()"/> 仅显示匹配列</label>
+      <button type="button" class="tab-btn" id="matrix-clear-lock" style="display:none;" onclick="clearMatrixLocks()">清除锁定</button>
       <div class="matrix-legend">
         <span class="mx-swatch"><span class="mx-dot mx-win-strong"></span>强优/全胜</span>
         <span class="mx-swatch"><span class="mx-dot mx-win"></span>优势</span>
@@ -630,7 +645,7 @@ th.sortable.active-sort{color:var(--accent-text);}
       </div>
     </div>
     <div id="matrix-detail-card" class="mx-detail">
-      <div class="mx-detail-hint">点击任意单元格查看「行派系 vs 列派系」各档位逐场实测结果（胜负、人数、存活、实投点数、输出伤害与时长）；点击行/列标题查看该派系总体战绩。顶部「模组筛选 / 搜索」可快速过滤行（勾选「仅显示匹配列」可同步过滤列）。</div>
+      <div class="mx-detail-hint">点击任意单元格查看「行派系 vs 列派系」各档位逐场实测结果（胜负、人数、存活、实投点数、输出伤害与时长）；<b>点击行/列标题可锁定/取消高亮整行或整列</b>（同时锁定一行与一列将自动展开交点对阵详情）。顶部「模组筛选 / 搜索」可快速过滤行（勾选「仅显示匹配列」可同步过滤列）。</div>
     </div>
     <div class="matrix-wrap" id="matrix-wrap">
       <table id="cross-matrix-table" class="matrix-table">
@@ -868,6 +883,11 @@ let matrixLookup = null;
 let matrixSelectedCell = null;
 let matrixHlRow = null;
 let matrixHlCol = null;
+let matrixLockedRow = null;
+let matrixLockedCol = null;
+let matrixRowMap = Object.create(null);
+let matrixColHdrMap = Object.create(null);
+let matrixColCellMap = Object.create(null);
 
 const WTAB_META = {
   baseline_cata: {
@@ -1158,9 +1178,8 @@ function renderCrossMatrix() {
     const fi = colIdxs[c];
     const fc = facs[fi];
     const shortName = (fc.label && fc.label !== fc.id) ? fc.label : fc.id;
-    const disp = '#' + rankMap[fi] + ' ' + shortName;
     const tip = '#' + rankMap[fi] + ' ' + fc.id + (fc.label ? ' (' + fc.label + ')' : '') + ' | Elo ' + fc.elo;
-    hdrCells.push('<th class="mx-col-hdr" data-col="' + fi + '" title="' + escHtml(tip) + '"><span class="mx-vlabel">' + escHtml(disp) + '</span></th>');
+    hdrCells.push('<th class="mx-col-hdr" data-col="' + fi + '" title="' + escHtml(tip) + '"><span class="mx-col-inner"><span class="mx-col-rank">#' + rankMap[fi] + '</span><span class="mx-vlabel">' + escHtml(shortName) + '</span></span></th>');
   }
   thead.innerHTML = '<tr>' + hdrCells.join('') + '</tr>';
 
@@ -1211,47 +1230,107 @@ function renderCrossMatrix() {
     bodyRows.push('<tr data-row="' + ri + '">' + cells.join('') + '</tr>');
   }
   tbody.innerHTML = bodyRows.join('');
+  matrixRowMap = Object.create(null);
+  matrixColHdrMap = Object.create(null);
+  matrixColCellMap = Object.create(null);
+  matrixHlRow = null;
+  matrixHlCol = null;
+  thead.querySelectorAll('th.mx-col-hdr[data-col]').forEach(th => {
+    matrixColHdrMap[th.getAttribute('data-col')] = th;
+    matrixColCellMap[th.getAttribute('data-col')] = [];
+  });
+  tbody.querySelectorAll('tr[data-row]').forEach(tr => {
+    matrixRowMap[tr.getAttribute('data-row')] = tr;
+  });
+  tbody.querySelectorAll('td.mx-cell[data-col]').forEach(td => {
+    const ck = td.getAttribute('data-col');
+    if (matrixColCellMap[ck]) matrixColCellMap[ck].push(td);
+  });
+  applyMatrixLockedStyles();
   tbl.setAttribute('data-visible-rows', String(rowIdxs.length));
   tbl.setAttribute('data-visible-cols', String(colIdxs.length));
   tbl.setAttribute('data-visible-games', String(totalMatchesShown));
 }
 
+function applyMatrixLockedStyles() {
+  document.querySelectorAll('#cross-matrix-table .mx-row-locked').forEach(el => el.classList.remove('mx-row-locked'));
+  document.querySelectorAll('#cross-matrix-table .mx-col-locked').forEach(el => el.classList.remove('mx-col-locked'));
+  if (matrixLockedRow !== null && matrixRowMap[matrixLockedRow]) {
+    matrixRowMap[matrixLockedRow].classList.add('mx-row-locked');
+  }
+  if (matrixLockedCol !== null) {
+    if (matrixColHdrMap[matrixLockedCol]) matrixColHdrMap[matrixLockedCol].classList.add('mx-col-locked');
+    const colCells = matrixColCellMap[matrixLockedCol] || [];
+    for (let i = 0; i < colCells.length; i++) colCells[i].classList.add('mx-col-locked');
+  }
+  const clrBtn = document.getElementById('matrix-clear-lock');
+  if (clrBtn) {
+    const hasLock = (matrixLockedRow !== null || matrixLockedCol !== null);
+    clrBtn.style.display = hasLock ? 'inline-block' : 'none';
+    clrBtn.classList.toggle('active', hasLock);
+  }
+}
+
+function clearMatrixLocks() {
+  matrixLockedRow = null;
+  matrixLockedCol = null;
+  applyMatrixLockedStyles();
+}
+
 function clearMatrixHighlight() {
-  if (matrixHlRow !== null) {
-    const tr = document.querySelector('#cross-matrix-table tbody tr[data-row="' + matrixHlRow + '"]');
-    if (tr) tr.classList.remove('mx-row-hl');
-    matrixHlRow = null;
+  if (matrixHlRow !== null && matrixRowMap[matrixHlRow]) {
+    matrixRowMap[matrixHlRow].classList.remove('mx-row-hl');
   }
+  matrixHlRow = null;
   if (matrixHlCol !== null) {
-    document.querySelectorAll('#cross-matrix-table .mx-col-hl, #cross-matrix-table .mx-hdr-hl').forEach(el => {
-      el.classList.remove('mx-col-hl', 'mx-hdr-hl');
-    });
-    matrixHlCol = null;
+    if (matrixColHdrMap[matrixHlCol]) matrixColHdrMap[matrixHlCol].classList.remove('mx-hdr-hl');
+    const colCells = matrixColCellMap[matrixHlCol] || [];
+    for (let i = 0; i < colCells.length; i++) colCells[i].classList.remove('mx-col-hl');
   }
+  matrixHlCol = null;
 }
 
 function onMatrixMouseOver(e) {
   const td = e.target.closest('td.mx-cell');
+  const rh = !td ? e.target.closest('th.mx-row-hdr') : null;
+  const ch = (!td && !rh) ? e.target.closest('th.mx-col-hdr') : null;
   const tip = document.getElementById('sc-tooltip');
-  if (!td) {
+
+  let ri = null, ci = null;
+  if (td) {
+    ri = parseInt(td.getAttribute('data-row'), 10);
+    ci = parseInt(td.getAttribute('data-col'), 10);
+    if (Number.isNaN(ri)) ri = null;
+    if (Number.isNaN(ci)) ci = null;
+  } else if (rh) {
+    ri = parseInt(rh.getAttribute('data-row'), 10);
+    if (Number.isNaN(ri)) ri = null;
+  } else if (ch) {
+    ci = parseInt(ch.getAttribute('data-col'), 10);
+    if (Number.isNaN(ci)) ci = null;
+  }
+
+  if (ri === null && ci === null) {
+    clearMatrixHighlight();
     if (tip) tip.style.display = 'none';
     return;
   }
-  const ri = parseInt(td.getAttribute('data-row'), 10);
-  const ci = parseInt(td.getAttribute('data-col'), 10);
-  if (Number.isNaN(ri) || Number.isNaN(ci)) return;
 
   if (matrixHlRow !== ri || matrixHlCol !== ci) {
     clearMatrixHighlight();
-    const tr = td.parentElement;
-    if (tr) tr.classList.add('mx-row-hl');
-    const ch = document.querySelector('#cross-matrix-table thead th.mx-col-hdr[data-col="' + ci + '"]');
-    if (ch) ch.classList.add('mx-hdr-hl');
-    matrixHlRow = ri;
-    matrixHlCol = ci;
+    if (ri !== null && matrixRowMap[ri]) {
+      matrixRowMap[ri].classList.add('mx-row-hl');
+      matrixHlRow = ri;
+    }
+    if (ci !== null) {
+      if (matrixColHdrMap[ci]) matrixColHdrMap[ci].classList.add('mx-hdr-hl');
+      const colCells = matrixColCellMap[ci] || [];
+      for (let i = 0; i < colCells.length; i++) colCells[i].classList.add('mx-col-hl');
+      matrixHlCol = ci;
+    }
   }
 
-  if (tip && ri !== ci) {
+  if (tip && td && ri !== null && ci !== null && ri !== ci) {
     const fr = MATRIX_DATA.factions[ri];
     const fc = MATRIX_DATA.factions[ci];
     const allGames = getCellMatches(ri, ci, 'all');
@@ -1267,6 +1346,8 @@ function onMatrixMouseOver(e) {
     tip.style.display = 'block';
     tip.style.left = (e.clientX + 14) + 'px';
     tip.style.top = (e.clientY + 14) + 'px';
+  } else if (tip) {
+    tip.style.display = 'none';
   }
 }
 
@@ -1295,13 +1376,33 @@ function onMatrixClick(e) {
   const rh = e.target.closest('th.mx-row-hdr');
   if (rh) {
     const ri = parseInt(rh.getAttribute('data-row'), 10);
-    if (!Number.isNaN(ri)) showMatrixFactionSummary(ri);
+    if (!Number.isNaN(ri)) {
+      matrixLockedRow = (matrixLockedRow === ri) ? null : ri;
+      applyMatrixLockedStyles();
+      if (matrixLockedRow !== null && matrixLockedCol !== null && matrixLockedRow !== matrixLockedCol) {
+        showMatrixPairDetail(matrixLockedRow, matrixLockedCol);
+      } else if (matrixLockedRow !== null) {
+        showMatrixFactionSummary(matrixLockedRow);
+      } else if (matrixLockedCol !== null) {
+        showMatrixFactionSummary(matrixLockedCol);
+      }
+    }
     return;
   }
   const ch = e.target.closest('th.mx-col-hdr');
   if (ch) {
     const ci = parseInt(ch.getAttribute('data-col'), 10);
-    if (!Number.isNaN(ci)) showMatrixFactionSummary(ci);
+    if (!Number.isNaN(ci)) {
+      matrixLockedCol = (matrixLockedCol === ci) ? null : ci;
+      applyMatrixLockedStyles();
+      if (matrixLockedRow !== null && matrixLockedCol !== null && matrixLockedRow !== matrixLockedCol) {
+        showMatrixPairDetail(matrixLockedRow, matrixLockedCol);
+      } else if (matrixLockedCol !== null) {
+        showMatrixFactionSummary(matrixLockedCol);
+      } else if (matrixLockedRow !== null) {
+        showMatrixFactionSummary(matrixLockedRow);
+      }
+    }
   }
 }
 
@@ -1588,6 +1689,8 @@ function resetFilters() {
   if (inp) inp.value = '';
   showAllWeaponRows = false;
   matrixFocusId = '';
+  matrixLockedRow = null;
+  matrixLockedCol = null;
   const mf = document.getElementById('matrix-focus');
   if (mf) mf.value = '';
   applyFilters();
